@@ -1,6 +1,7 @@
 export interface BlockDefinition {
     id: number;
     name: string;
+    description: string;
     type: BlockType;
     color: string;
     width: number;
@@ -57,6 +58,7 @@ export class BlockRegistry {
         this.register({
             id: 1,
             name: 'NOR',
+            description: 'Outputs 1 only when all connected inputs are 0.',
             type: 'nor',
             color: '#ff4444',
             width: 32,
@@ -71,6 +73,7 @@ export class BlockRegistry {
         this.register({
             id: 2,
             name: 'AND',
+            description: 'Outputs 1 only when all connected inputs are 1.',
             type: 'and',
             color: '#66d9ff',
             width: 32,
@@ -85,6 +88,7 @@ export class BlockRegistry {
         this.register({
             id: 3,
             name: 'OR',
+            description: 'Outputs 1 when any connected input is 1.',
             type: 'or',
             color: '#999999',
             width: 32,
@@ -99,6 +103,7 @@ export class BlockRegistry {
         this.register({
             id: 4,
             name: 'XOR',
+            description: 'Outputs 1 when an odd number of inputs are 1.',
             type: 'xor',
             color: '#9966ff',
             width: 32,
@@ -113,6 +118,7 @@ export class BlockRegistry {
         this.register({
             id: 10,
             name: 'XNAND',
+            description: 'Outputs 0 only when all connected inputs are 1.',
             type: 'xnand',
             color: '#1a1a4d',
             width: 32,
@@ -127,6 +133,7 @@ export class BlockRegistry {
         this.register({
             id: 11,
             name: 'XNOR',
+            description: 'Outputs 1 when all connected inputs are equal.',
             type: 'xnor',
             color: '#4d1a4d',
             width: 32,
@@ -140,8 +147,9 @@ export class BlockRegistry {
 
         // Triggers/Inputs
         this.register({
-            id: 14,
+            id: 16,
             name: 'Toggle',
+            description: 'Flips on or off each time it is activated.',
             type: 'toggle',
             color: '#333333',
             width: 32,
@@ -153,6 +161,7 @@ export class BlockRegistry {
         this.register({
             id: 15,
             name: 'Button',
+            description: 'Emits a one-tick pulse when activated.',
             type: 'button',
             color: '#ff9900',
             width: 32,
@@ -164,6 +173,7 @@ export class BlockRegistry {
         this.register({
             id: 5,
             name: 'Generator',
+            description: 'Always on — continuously outputs 1.',
             type: 'generator',
             color: '#ffff00',
             width: 32,
@@ -175,11 +185,12 @@ export class BlockRegistry {
         this.register({
             id: 6,
             name: 'Timer',
+            description: 'Waits the configured duration, then passes the signal on.',
             type: 'timer',
             color: '#ff6666',
             width: 32,
             height: 32,
-            icon: '⏱',
+            icon: 'assets/icons/timer-icon.svg',
             category: 'trigger',
             properties: {
                 duration: { type: 'number', label: 'Duration (ms)', default: 1000, min: 0 }
@@ -190,6 +201,7 @@ export class BlockRegistry {
         this.register({
             id: 7,
             name: 'LED',
+            description: 'Lights up while receiving a 1.',
             type: 'led',
             color: '#000000',
             width: 32,
@@ -201,6 +213,7 @@ export class BlockRegistry {
         this.register({
             id: 8,
             name: 'Sound',
+            description: 'Plays a sound on a 1.',
             type: 'sound',
             color: '#00cccc',
             width: 32,
@@ -216,6 +229,7 @@ export class BlockRegistry {
         this.register({
             id: 9,
             name: 'Comment',
+            description: 'A text note; does nothing.',
             type: 'comment',
             color: '#006666',
             width: 96,
@@ -231,6 +245,7 @@ export class BlockRegistry {
         this.register({
             id: 12,
             name: 'Random',
+            description: 'Outputs 1 with the configured probability.',
             type: 'random',
             color: '#8B7355',
             width: 32,
@@ -245,6 +260,7 @@ export class BlockRegistry {
         this.register({
             id: 13,
             name: 'Antenna',
+            description: 'Wirelessly fires all antennas sharing its channel.',
             type: 'antenna',
             color: '#e8c9aa',
             width: 32,
@@ -257,8 +273,9 @@ export class BlockRegistry {
         });
 
         this.register({
-            id: 14,
+            id: 17,
             name: 'Conductor',
+            description: 'Fires all adjacent blocks when activated.',
             type: 'conductor',
             color: '#00ffff',
             width: 32,

@@ -25,6 +25,9 @@ export class GameEngine {
 
     private gameLoopId: number | null = null;
     private lastTickTime: number = 0;
+    private isPanning: boolean = false;
+    private lastPanX: number = 0;
+    private lastPanY: number = 0;
 
     // Callbacks
     private onBlockPlaced: (block: Block) => void = () => {};
@@ -33,6 +36,7 @@ export class GameEngine {
     private onWireDeleted: (wireId: string) => void = () => {};
     private onBlockSelected: (block: Block | null) => void = () => {};
     private onPulseAdded: (blockId: string) => void = () => {};
+    private onToolChangedCallback: (toolId: string) => void = () => {};
 
     constructor(canvasElement: HTMLCanvasElement) {
         this.canvas = canvasElement;
@@ -67,7 +71,8 @@ export class GameEngine {
         this.canvas.addEventListener('mousemove', (e) => this.onCanvasMouseMove(e));
         this.canvas.addEventListener('mousedown', (e) => this.onCanvasMouseDown(e));
         this.canvas.addEventListener('mouseup', (e) => this.onCanvasMouseUp(e));
-        this.canvas.addEventListener('wheel', (e) => this.onCanvasWheel(e));
+        this.canvas.addEventListener('wheel', (e) => this.onCanvasWheel(e), { passive: false });
+        this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
         // Keyboard events
         document.addEventListener('keydown', (e) => this.onKeyDown(e));
@@ -79,9 +84,19 @@ export class GameEngine {
         const x = event.clientX - rect.left;
         const y = event.clientY - rect.top;
 
+        if (this.isPanning) {
+            const dx = x - this.lastPanX;
+            const dy = y - this.lastPanY;
+            this.renderer.pan(dx, dy);
+            this.lastPanX = x;
+            this.lastPanY = y;
+            return;
+        }
+
+        const [worldX, worldY] = this.renderer.canvasToWorld(x, y);
         const currentTool = this.tools.get(this.currentToolId);
         if (currentTool) {
-            currentTool.onMouseMove(x, y);
+            currentTool.onMouseMove(worldX, worldY);
         }
     }
 
@@ -90,20 +105,42 @@ export class GameEngine {
         const x = event.clientX - rect.left;
         const y = event.clientY - rect.top;
 
+        if (event.button === 2) {
+            this.isPanning = true;
+            this.lastPanX = x;
+            this.lastPanY = y;
+            return;
+        }
+
+        if (event.button !== 0) {
+            return;
+        }
+
+        const [worldX, worldY] = this.renderer.canvasToWorld(x, y);
         const currentTool = this.tools.get(this.currentToolId);
         if (currentTool) {
-            currentTool.onMouseDown(x, y);
+            currentTool.onMouseDown(worldX, worldY);
         }
     }
 
     private onCanvasMouseUp(event: MouseEvent): void {
+        if (event.button === 2) {
+            this.isPanning = false;
+            return;
+        }
+
+        if (this.isPanning) {
+            return;
+        }
+
         const rect = this.canvas.getBoundingClientRect();
         const x = event.clientX - rect.left;
         const y = event.clientY - rect.top;
 
+        const [worldX, worldY] = this.renderer.canvasToWorld(x, y);
         const currentTool = this.tools.get(this.currentToolId);
         if (currentTool) {
-            currentTool.onMouseUp(x, y);
+            currentTool.onMouseUp(worldX, worldY);
         }
     }
 
@@ -196,6 +233,7 @@ export class GameEngine {
         }
 
         this.currentToolId = toolId;
+        this.onToolChangedCallback(toolId);
     }
 
     getCurrentTool(): Tool | undefined {
@@ -246,6 +284,10 @@ export class GameEngine {
 
     onPulseAddedChanged(callback: (blockId: string) => void): void {
         this.onPulseAdded = callback;
+    }
+
+    onToolChanged(callback: (toolId: string) => void): void {
+        this.onToolChangedCallback = callback;
     }
 
     updateEditProperty(key: string, value: any): void {

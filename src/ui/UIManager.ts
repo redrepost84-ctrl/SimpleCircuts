@@ -6,29 +6,27 @@ export class UIManager {
     private gameEngine: GameEngine;
     private blockPaletteContainer: HTMLElement;
     private toolsContainer: HTMLElement;
-    private propertiesPanel: HTMLElement;
-    private propertiesContent: HTMLElement;
+    private propertiesContainer: HTMLElement;
 
     constructor(gameEngine: GameEngine) {
         this.gameEngine = gameEngine;
 
         const paletteEl = document.getElementById('block-palette');
         const toolsEl = document.getElementById('tools-container');
-        const panelEl = document.getElementById('properties-panel');
         const contentEl = document.getElementById('properties-content');
 
-        if (!paletteEl || !toolsEl || !panelEl || !contentEl) {
+        if (!paletteEl || !toolsEl || !contentEl) {
             throw new Error('Required UI elements not found');
         }
 
         this.blockPaletteContainer = paletteEl;
         this.toolsContainer = toolsEl;
-        this.propertiesPanel = panelEl;
-        this.propertiesContent = contentEl;
+        this.propertiesContainer = contentEl;
 
         this.buildBlockPalette();
         this.buildToolsPanel();
         this.setupEventListeners();
+        this.updateToolsSelection(this.gameEngine.getCurrentToolId());
     }
 
     private buildBlockPalette(): void {
@@ -145,8 +143,23 @@ export class UIManager {
     }
 
     private setupEventListeners(): void {
+        this.gameEngine.onToolChanged((toolId) => {
+            this.updateToolsSelection(toolId);
+            if (toolId !== 'edit') {
+                this.hidePropertiesPanel();
+                return;
+            }
+
+            const selectedBlock = this.gameEngine.getSelectedBlock();
+            if (selectedBlock) {
+                this.showPropertiesPanel(selectedBlock);
+            } else {
+                this.hidePropertiesPanel();
+            }
+        });
+
         this.gameEngine.onBlockSelectedChanged((block) => {
-            if (block) {
+            if (block && this.gameEngine.getCurrentToolId() === 'edit') {
                 this.showPropertiesPanel(block);
             } else {
                 this.hidePropertiesPanel();
@@ -155,21 +168,39 @@ export class UIManager {
     }
 
     private showPropertiesPanel(block: Block): void {
-        this.propertiesPanel.classList.remove('hidden');
-        this.propertiesContent.innerHTML = '';
-
         const def = BlockRegistry.getDefinition(block.type);
-        if (!def) return;
+        if (!def) {
+            this.hidePropertiesPanel();
+            return;
+        }
 
-        // Block header
+        this.blockPaletteContainer.classList.add('hidden');
+        this.propertiesContainer.classList.remove('hidden');
+        this.propertiesContainer.innerHTML = '';
+
         const header = document.createElement('div');
         header.className = 'property-group';
-        header.innerHTML = `
-            <div class="property-label">Block Info</div>
-            <div class="property-value"><strong>${def.name}</strong></div>
-            <div class="property-value">ID: ${block.id}</div>
-        `;
-        this.propertiesContent.appendChild(header);
+        const title = document.createElement('div');
+        title.className = 'property-value';
+        title.innerHTML = `<strong>${def.name}</strong>`;
+        const typeId = document.createElement('div');
+        typeId.className = 'property-value';
+        typeId.textContent = `Type ID: ${def.id}`;
+        const instanceId = document.createElement('div');
+        instanceId.className = 'property-value';
+        instanceId.textContent = `Instance: ${block.id}`;
+        const descriptionLabel = document.createElement('div');
+        descriptionLabel.className = 'property-label';
+        descriptionLabel.textContent = 'Description';
+        const description = document.createElement('div');
+        description.className = 'property-value';
+        description.textContent = def.description;
+        header.appendChild(title);
+        header.appendChild(typeId);
+        header.appendChild(instanceId);
+        header.appendChild(descriptionLabel);
+        header.appendChild(description);
+        this.propertiesContainer.appendChild(header);
 
         // Block properties
         if (def.properties) {
@@ -231,13 +262,14 @@ export class UIManager {
                 });
 
                 group.appendChild(input);
-                this.propertiesContent.appendChild(group);
+                this.propertiesContainer.appendChild(group);
             }
         }
     }
 
     private hidePropertiesPanel(): void {
-        this.propertiesPanel.classList.add('hidden');
+        this.propertiesContainer.classList.add('hidden');
+        this.blockPaletteContainer.classList.remove('hidden');
     }
 
     getCurrentToolId(): string {

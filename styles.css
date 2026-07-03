@@ -4,6 +4,10 @@
     box-sizing: border-box;
 }
 
+.hidden {
+    display: none !important;
+}
+
 body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     background-color: #f5f5f5;
@@ -26,12 +30,12 @@ body {
 }
 
 .sidebar.left {
-    width: 80px;
+    width: 152px;
     flex-shrink: 0;
 }
 
 .sidebar.right {
-    width: 80px;
+    width: 152px;
     flex-shrink: 0;
 }
 
@@ -50,6 +54,12 @@ body {
 
 .palette-container,
 .tools-container {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+.properties-container {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -130,32 +140,13 @@ body {
     border-top-color: #333;
 }
 
-.properties-panel {
-    position: absolute;
-    right: 100px;
-    top: 20px;
-    background-color: white;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    padding: 16px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-    max-width: 300px;
-    max-height: calc(100vh - 40px);
-    overflow-y: auto;
-    z-index: 999;
-}
-
-.properties-panel.hidden {
-    display: none;
-}
-
 .property-group {
     margin-bottom: 12px;
 }
 
 .property-label {
     font-size: 12px;
-    color: #666;
+    color: #bbbbbb;
     text-transform: uppercase;
     font-weight: 600;
     margin-bottom: 4px;
@@ -163,44 +154,64 @@ body {
 
 .property-value {
     font-size: 14px;
-    color: #333;
+    color: #f5f5f5;
     padding: 6px;
-    background-color: #f5f5f5;
+    background-color: #111111;
     border-radius: 3px;
     margin-bottom: 8px;
-    border: 1px solid #ddd;
+    border: 1px solid #333333;
 }
 
 input.property-input {
     width: 100%;
     padding: 6px;
-    border: 1px solid #ddd;
+    border: 1px solid #333333;
     border-radius: 3px;
     font-size: 12px;
     margin-bottom: 8px;
+    background-color: #111111;
+    color: #ffffff;
 }
 
 input.property-input:focus {
     outline: none;
-    border-color: #0066cc;
-    background-color: #fffbf0;
+    border-color: #00ff00;
+    background-color: #1a1a1a;
 }
 
 select.property-input {
     width: 100%;
     padding: 6px;
-    border: 1px solid #ddd;
+    border: 1px solid #333333;
     border-radius: 3px;
     font-size: 12px;
     margin-bottom: 8px;
+    background-color: #111111;
+    color: #ffffff;
+}
+
+input.property-input[type='checkbox'] {
+    width: auto;
+    accent-color: #00ff00;
+}
+
+textarea.property-input {
+    width: 100%;
+    padding: 6px;
+    border: 1px solid #333333;
+    border-radius: 3px;
+    font-size: 12px;
+    margin-bottom: 8px;
+    background-color: #111111;
+    color: #ffffff;
 }
 
 button.property-button {
     width: 100%;
     padding: 8px;
-    background-color: #0066cc;
+    background-color: #111111;
     color: white;
-    border: none;
+    border: 1px solid #333333;
     border-radius: 3px;
     cursor: pointer;
     font-size: 12px;
@@ -209,12 +220,11 @@ button.property-button {
 }
 
 button.property-button:hover {
-    background-color: #0052a3;
+    background-color: #1a1a1a;
 }
 
 /* Scrollbar styling */
-.sidebar::-webkit-scrollbar,
-.properties-panel::-webkit-scrollbar {
+.sidebar::-webkit-scrollbar {
     width: 6px;
 }
 
@@ -229,19 +239,6 @@ button.property-button:hover {
 
 .sidebar::-webkit-scrollbar-thumb:hover {
     background: #666;
-}
-
-.properties-panel::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.properties-panel::-webkit-scrollbar-thumb {
-    background: #ddd;
-    border-radius: 3px;
-}
-
-.properties-panel::-webkit-scrollbar-thumb:hover {
-    background: #bbb;
 }
 
 /* Block colors for indicators */

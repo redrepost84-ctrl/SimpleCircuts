@@ -81,6 +81,10 @@ export class Renderer {
     ): void {
         this.clear();
 
+        this.ctx.save();
+        this.ctx.translate(this.offsetX, this.offsetY);
+        this.ctx.scale(this.scale, this.scale);
+
         // Draw wires
         if (this.showWires) {
             for (const wire of signalSystem.getAllWires()) {
@@ -92,6 +96,11 @@ export class Renderer {
             }
         }
 
+        // Draw preview wire
+        if (previewWire) {
+            this.drawPreviewWire(previewWire.fromBlock, previewWire.toX, previewWire.toY);
+        }
+
         // Draw all blocks
         for (const block of signalSystem.getAllBlocks()) {
             this.drawBlock(
@@ -101,15 +110,12 @@ export class Renderer {
             );
         }
 
-        // Draw preview wire
-        if (previewWire) {
-            this.drawPreviewWire(previewWire.fromBlock, previewWire.toX, previewWire.toY);
-        }
-
         // Draw preview block
         if (previewBlock) {
             this.drawBlockPreview(previewBlock.block, previewBlock.x, previewBlock.y);
         }
+
+        this.ctx.restore();
     }
 
     /**
@@ -117,46 +123,47 @@ export class Renderer {
      */
     private drawWire(wire: Wire, fromBlock: Block, toBlock: Block): void {
         const points = wire.getPathPoints(fromBlock, toBlock);
-        const arrowPoints = wire.getArrowTrailPoints(points);
+        const [startX, startY] = points[0];
+        const [endX, endY] = points[1];
+        const dx = endX - startX;
+        const dy = endY - startY;
+        const length = Math.sqrt(dx * dx + dy * dy);
+
+        if (length === 0) return;
+
+        const ux = dx / length;
+        const uy = dy / length;
+        const px = -uy;
+        const py = ux;
 
         // Draw wire line
-        this.ctx.strokeStyle = '#333333';
-        this.ctx.lineWidth = 2;
+        this.ctx.strokeStyle = '#444444';
+        this.ctx.lineWidth = 4;
         this.ctx.beginPath();
-        this.ctx.moveTo(points[0][0], points[0][1]);
-
-        for (let i = 1; i < points.length; i++) {
-            this.ctx.lineTo(points[i][0], points[i][1]);
-        }
+        this.ctx.moveTo(startX, startY);
+        this.ctx.lineTo(endX, endY);
         this.ctx.stroke();
 
-        // Draw direction arrows
-        this.ctx.fillStyle = '#666666';
-        for (const [x, y] of arrowPoints) {
+        // Draw animated conveyor arrows toward the destination
+        const spacing = 28;
+        const arrowLength = 10;
+        const arrowWidth = 6;
+        const phase = (performance.now() * 0.05) % spacing;
+        this.ctx.strokeStyle = '#7a7a7a';
+        this.ctx.lineWidth = 2;
+        const arrows = Math.max(1, Math.floor(length / spacing));
+        for (let i = 0; i < arrows; i++) {
+            const distance = phase + i * spacing;
+            const t = distance % length;
+            const x = startX + ux * t;
+            const y = startY + uy * t;
+            const tipX = x + ux * arrowLength;
+            const tipY = y + uy * arrowLength;
             this.ctx.beginPath();
-            this.ctx.arc(x, y, 2, 0, Math.PI * 2);
-            this.ctx.fill();
-        }
-
-        // Draw arrow head at destination
-        if (points.length >= 2) {
-            const lastPoint = points[points.length - 1];
-            const prevPoint = points[points.length - 2];
-            const angle = Math.atan2(lastPoint[1] - prevPoint[1], lastPoint[0] - prevPoint[0]);
-
-            this.ctx.fillStyle = '#333333';
-            this.ctx.beginPath();
-            this.ctx.moveTo(lastPoint[0], lastPoint[1]);
-            this.ctx.lineTo(
-                lastPoint[0] - 8 * Math.cos(angle - Math.PI / 6),
-                lastPoint[1] - 8 * Math.sin(angle - Math.PI / 6)
-            );
-            this.ctx.lineTo(
-                lastPoint[0] - 8 * Math.cos(angle + Math.PI / 6),
-                lastPoint[1] - 8 * Math.sin(angle + Math.PI / 6)
-            );
-            this.ctx.closePath();
-            this.ctx.fill();
+            this.ctx.moveTo(x - px * arrowWidth, y - py * arrowWidth);
+            this.ctx.lineTo(tipX, tipY);
+            this.ctx.lineTo(x + px * arrowWidth, y + py * arrowWidth);
+            this.ctx.stroke();
         }
     }
 
@@ -171,10 +178,6 @@ export class Renderer {
         this.ctx.setLineDash([4, 4]);
         this.ctx.beginPath();
         this.ctx.moveTo(from[0], from[1]);
-
-        const midY = (from[1] + toY) / 2;
-        this.ctx.lineTo(from[0], midY);
-        this.ctx.lineTo(toX, midY);
         this.ctx.lineTo(toX, toY);
 
         this.ctx.stroke();
@@ -186,6 +189,8 @@ export class Renderer {
      */
     private drawBlock(block: Block, isHovered: boolean, isSelected: boolean): void {
         const bounds = block.getBounds();
+        const centerX = bounds.x + bounds.width / 2;
+        const centerY = bounds.y + bounds.height / 2;
 
         // Draw block background
         this.ctx.fillStyle = block.getColor();
@@ -226,8 +231,6 @@ export class Renderer {
                 this.ctx.font = 'bold 16px sans-serif';
                 this.ctx.textAlign = 'center';
                 this.ctx.textBaseline = 'middle';
-                const centerX = bounds.x + bounds.width / 2;
-                const centerY = bounds.y + bounds.height / 2;
                 this.ctx.fillText('?', centerX, centerY);
             }
         } else {
@@ -236,8 +239,6 @@ export class Renderer {
             this.ctx.font = 'bold 16px sans-serif';
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
-            const centerX = bounds.x + bounds.width / 2;
-            const centerY = bounds.y + bounds.height / 2;
             this.ctx.fillText(iconPath, centerX, centerY);
         }
 
@@ -257,7 +258,7 @@ export class Renderer {
             this.ctx.font = 'bold 12px monospace';
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(String(block.signal), centerX, centerY); // Centered on block
+            this.ctx.fillText(String(block.signal), centerX, centerY);
         }
 
         // Draw comment text
@@ -314,12 +315,12 @@ export class Renderer {
      */
     zoom(delta: number, centerX: number, centerY: number): void {
         const oldScale = this.scale;
-        this.scale *= 1 + delta * 0.1;
-        this.scale = Math.max(0.1, Math.min(this.scale, 3));
-
-        const scaleDiff = 1 - oldScale / this.scale;
-        this.offsetX += centerX * scaleDiff;
-        this.offsetY += centerY * scaleDiff;
+        const newScale = Math.max(0.2, Math.min(oldScale * (1 + delta * 0.1), 4));
+        const worldBeforeX = (centerX - this.offsetX) / oldScale;
+        const worldBeforeY = (centerY - this.offsetY) / oldScale;
+        this.scale = newScale;
+        this.offsetX = centerX - worldBeforeX * newScale;
+        this.offsetY = centerY - worldBeforeY * newScale;
     }
 
     /**

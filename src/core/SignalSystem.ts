@@ -123,7 +123,7 @@ export class SignalSystem {
 
         // Process blocks in queue
         while (this.processingQueue.size > 0) {
-            const blockId = this.processingQueue.values().next().value;
+            const blockId = this.processingQueue.values().next().value as string;
             this.processingQueue.delete(blockId);
 
             this.processBlock(blockId);

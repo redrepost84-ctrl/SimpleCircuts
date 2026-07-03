@@ -23,53 +23,10 @@ export class Wire {
     getPathPoints(fromBlock: Block, toBlock: Block): [number, number][] {
         const from = fromBlock.getConnectionPoints().bottom;
         const to = toBlock.getConnectionPoints().top;
-
-        // Simple L-shaped path
-        // Determine the horizontal or vertical segment based on block positions
-        // Prioritize horizontal connection if blocks are roughly aligned horizontally
-        // Otherwise, prioritize vertical connection
-        const path: [number, number][] = [from];
-        const dx = to[0] - from[0];
-        const dy = to[1] - from[1];
-
-        if (Math.abs(dx) > Math.abs(dy)) { // More horizontal movement
-            path.push([to[0], from[1]]); // Horizontal then vertical
-            path.push(to);
-        } else { // More vertical movement
-            path.push([from[0], to[1]]); // Vertical then horizontal
-            path.push(to);
-        }
-
-        return path;
-    }
-
-    /**
-     * Get arrow trail points showing direction
-     */
-    getArrowTrailPoints(points: [number, number][]): [number, number][] {
-        if (points.length < 2) return [];
-
-        // Create arrows along the line pointing toward the destination
-        const arrows: [number, number][] = [];
-        const step = 20;
-
-        for (let i = 0; i < points.length - 1; i++) {
-            const p1 = points[i];
-            const p2 = points[i + 1];
-            const dx = p2[0] - p1[0];
-            const dy = p2[1] - p1[1];
-            const len = Math.sqrt(dx * dx + dy * dy);
-
-            if (len === 0) continue;
-
-            const numArrows = Math.floor(len / step);
-            for (let j = 1; j <= numArrows; j++) {
-                const t = (j * step) / len;
-                arrows.push([p1[0] + dx * t, p1[1] + dy * t]);
-            }
-        }
-
-        return arrows;
+        return [
+            [from[0], from[1]],
+            [to[0], to[1]]
+        ];
     }
 
     /**
