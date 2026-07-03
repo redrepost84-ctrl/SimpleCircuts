@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SimpleCircuits</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Left Sidebar: Block Selection -->
+        <div id="left-sidebar" class="sidebar left">
+            <div id="block-palette" class="palette-container"></div>
+        </div>
+
+        <!-- Main Canvas Area -->
+        <div id="main-container" class="main-container">
+            <canvas id="canvas"></canvas>
+            <!-- Properties Panel (appears when in Edit mode) -->
+            <div id="properties-panel" class="properties-panel hidden">
+                <div id="properties-content"></div>
+            </div>
+        </div>
+
+        <!-- Right Sidebar: Tools -->
+        <div id="right-sidebar" class="sidebar right">
+            <div id="tools-container" class="tools-container"></div>
+        </div>
+    </div>
+
+    <script src="dist/main.js"></script>
+</body>
+</html>
