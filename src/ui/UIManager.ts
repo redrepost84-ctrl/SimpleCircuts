@@ -524,6 +524,27 @@ export class UIManager {
     }
 
     private saveContraption(): void {
+        const api = (window as any).electronAPI;
+
+        // ── ELECTRON FILE SYSTEM SAVE ROUTINE ──────────────────────────────────
+        if (api?.isElectron) {
+            this.savePopover.classList.add('hidden');
+            
+            // Get data structure ready
+            const data = this.gameEngine.exportCircuitData();
+            const jsonString = JSON.stringify(data, null, 2);
+
+            // Trigger the native main process dialog to save in Saves/Contraptions
+            api.saveContraption(jsonString).then((result: any) => {
+                if (result.ok) {
+                    // Update your visual UI panel listing if you need to
+                    this.buildContraptionsList();
+                }
+            });
+            return;
+        }
+
+        // ── BROWSER LOCALSTORAGE FALLBACK ROUTINE ──────────────────────────────
         const contraptions = this.getContraptions();
         const defaultName = `Contraption ${contraptions.length + 1}`;
         
@@ -597,16 +618,7 @@ export class UIManager {
         input.addEventListener('keydown', onKeyDown);
     }
 
-    private async openJsonFile(file: File): Promise<void> {
-        try {
-            const text = await file.text();
-            const data = JSON.parse(text) as CircuitSaveData;
-            this.gameEngine.importCircuitData(data, true);
-        } catch (error) {
-            window.alert('That JSON could not be opened as a SimpleCircuits build.');
-            console.error(error);
-        }
-    }
+   
 
     private buildContraptionsList(): void {
         const contraptions = this.getContraptions();

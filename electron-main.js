@@ -74,6 +74,31 @@ ipcMain.handle('open-json', async () => {
     return { ok: true, content, filePath: filePaths[0] };
 });
 
+// ── IPC: Save Contraption ──────────────────────────────────────────────────────
+ipcMain.handle('save-contraption', async (event, jsonString) => {
+    const { filePath, canceled } = await dialog.showSaveDialog({
+        title: 'Save Contraption',
+        defaultPath: path.join(CONTRAP_DIR, `contraption-${Date.now()}.json`),
+        filters: [{ name: 'SimpleCircuits Contraption', extensions: ['json'] }]
+    });
+    if (canceled || !filePath) return { ok: false };
+    fs.writeFileSync(filePath, jsonString, 'utf8');
+    return { ok: true, filePath };
+});
+
+// ── IPC: Open Contraption ──────────────────────────────────────────────────────
+ipcMain.handle('open-contraption', async () => {
+    const { filePaths, canceled } = await dialog.showOpenDialog({
+        title: 'Open Contraption',
+        defaultPath: CONTRAP_DIR,
+        filters: [{ name: 'SimpleCircuits Contraption', extensions: ['json'] }],
+        properties: ['openFile']
+    });
+    if (canceled || !filePaths.length) return { ok: false };
+    const content = fs.readFileSync(filePaths[0], 'utf8');
+    return { ok: true, content, filePath: filePaths[0] };
+});
+
 // ── IPC: Get save paths ───────────────────────────────────────────────────────
 ipcMain.handle('get-save-dirs', () => ({
     saves: SAVES_DIR,
