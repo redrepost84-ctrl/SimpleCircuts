@@ -15,6 +15,16 @@ export class Renderer {
 
     // Icon cache
     private iconCache: Map<string, HTMLImageElement> = new Map();
+    // Track paths that failed so we don't retry every frame
+    private iconFailed: Set<string> = new Set();
+
+    // Per-block icon alpha (0–0.5) for fade in/out
+    private iconAlpha: Map<string, number> = new Map();
+    // Per-block tooltip alpha (0–1) for fade in
+    private tooltipAlpha: Map<string, number> = new Map();
+
+    private readonly ICON_FADE_SPEED = 0.05;   // per frame ~3fps at 60fps
+    private readonly TOOLTIP_FADE_SPEED = 0.08;
 
     constructor(canvasElement: HTMLCanvasElement) {
         this.canvas = canvasElement;
@@ -34,38 +44,36 @@ export class Renderer {
     }
 
     /**
-     * Load and cache an SVG icon
+     * Load and cache an SVG icon without fetch (avoids CORS on file://)
      */
-    private async loadIcon(iconPath: string): Promise<HTMLImageElement | null> {
+    private loadIcon(iconPath: string): Promise<HTMLImageElement | null> {
         if (this.iconCache.has(iconPath)) {
-            return this.iconCache.get(iconPath)!;
+            return Promise.resolve(this.iconCache.get(iconPath)!);
+        }
+        if (this.iconFailed.has(iconPath)) {
+            return Promise.resolve(null);
         }
 
-        try {
-            const response = await fetch(iconPath);
-            if (!response.ok) return null;
-            const svgText = await response.text();
-            const blob = new Blob([svgText], { type: 'image/svg+xml' });
-            const url = URL.createObjectURL(blob);
+        return new Promise((resolve) => {
             const img = new Image();
-            img.src = url;
-            await new Promise((resolve, reject) => {
-                img.onload = resolve;
-                img.onerror = reject;
-            });
-            this.iconCache.set(iconPath, img);
-            return img;
-        } catch (e) {
-            console.error(`Failed to load icon: ${iconPath}`, e);
-            return null;
-        }
+            img.onload = () => {
+                this.iconCache.set(iconPath, img);
+                resolve(img);
+            };
+            img.onerror = () => {
+                this.iconFailed.add(iconPath);
+                resolve(null);
+            };
+            img.src = iconPath;
+        });
     }
 
     /**
      * Clear canvas
      */
     clear(): void {
-        this.ctx.fillStyle = '#ffffff';
+        const isInteractive = document.body.classList.contains('interactive-mode');
+        this.ctx.fillStyle = isInteractive ? '#222222' : '#ffffff';
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
 
@@ -77,7 +85,14 @@ export class Renderer {
         hoveredBlockId: string | null,
         selectedBlockId: string | null,
         previewBlock: { block: Block; x: number; y: number } | null,
-        previewWire: { fromBlock: Block; toX: number; toY: number } | null
+        previewWire: { fromBlock: Block; toX: number; toY: number } | null,
+        inspectedBlockId: string | null = null,
+        multiSelectedBlockIds: string[] = [],
+        selectionRect: { x: number; y: number; width: number; height: number } | null = null,
+        isPlacementBlocked: boolean = false,
+        currentToolId: string = '',
+        hoveredWireId: string | null = null,
+        isDragging: boolean = false
     ): void {
         this.clear();
 
@@ -91,7 +106,7 @@ export class Renderer {
                 const fromBlock = signalSystem.getBlock(wire.fromBlockId);
                 const toBlock = signalSystem.getBlock(wire.toBlockId);
                 if (fromBlock && toBlock) {
-                    this.drawWire(wire, fromBlock, toBlock);
+                    this.drawWire(wire, fromBlock, toBlock, wire.id === hoveredWireId);
                 }
             }
         }
@@ -103,25 +118,44 @@ export class Renderer {
 
         // Draw all blocks
         for (const block of signalSystem.getAllBlocks()) {
+            const isMultiSelected = multiSelectedBlockIds.includes(block.id);
+            const timerCountdown = block.type === 'timer' ? signalSystem.getTimerCountdown(block.id) : null;
             this.drawBlock(
                 block,
                 block.id === hoveredBlockId,
-                block.id === selectedBlockId
+                !isDragging && (block.id === selectedBlockId || isMultiSelected),
+                block.id === inspectedBlockId,
+                currentToolId,
+                timerCountdown
             );
         }
 
         // Draw preview block
         if (previewBlock) {
-            this.drawBlockPreview(previewBlock.block, previewBlock.x, previewBlock.y);
+            this.drawBlockPreview(previewBlock.block, previewBlock.x, previewBlock.y, isPlacementBlocked);
+        }
+
+        if (selectionRect) {
+            this.drawSelectionRect(selectionRect);
         }
 
         this.ctx.restore();
     }
 
+    private drawSelectionRect(rect: { x: number; y: number; width: number; height: number }): void {
+        this.ctx.fillStyle = 'rgba(0, 255, 0, 0.08)';
+        this.ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+        this.ctx.strokeStyle = '#00ff00';
+        this.ctx.lineWidth = 1;
+        this.ctx.setLineDash([4, 4]);
+        this.ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
+        this.ctx.setLineDash([]);
+    }
+
     /**
      * Draw a wire with directional arrows
      */
-    private drawWire(wire: Wire, fromBlock: Block, toBlock: Block): void {
+    private drawWire(wire: Wire, fromBlock: Block, toBlock: Block, isHovered: boolean = false): void {
         const points = wire.getPathPoints(fromBlock, toBlock);
         const [startX, startY] = points[0];
         const [endX, endY] = points[1];
@@ -136,18 +170,37 @@ export class Renderer {
         const px = -uy;
         const py = ux;
 
-        // Draw wire line
+        // Draw wire line (thicker than the arrows)
         this.ctx.strokeStyle = '#444444';
-        this.ctx.lineWidth = 4;
+        this.ctx.lineWidth = 7;
         this.ctx.beginPath();
         this.ctx.moveTo(startX, startY);
         this.ctx.lineTo(endX, endY);
         this.ctx.stroke();
 
-        // Draw animated conveyor arrows toward the destination
+        // Hover outline: draw a red stroke slightly wider underneath
+        if (isHovered) {
+            this.ctx.strokeStyle = '#ff4444';
+            this.ctx.lineWidth = 13;
+            this.ctx.globalAlpha = 0.5;
+            this.ctx.beginPath();
+            this.ctx.moveTo(startX, startY);
+            this.ctx.lineTo(endX, endY);
+            this.ctx.stroke();
+            this.ctx.globalAlpha = 1.0;
+            // Redraw the wire on top so it stays dark
+            this.ctx.strokeStyle = '#444444';
+            this.ctx.lineWidth = 7;
+            this.ctx.beginPath();
+            this.ctx.moveTo(startX, startY);
+            this.ctx.lineTo(endX, endY);
+            this.ctx.stroke();
+        }
+
+        // Draw animated conveyor arrows
         const spacing = 28;
-        const arrowLength = 10;
-        const arrowWidth = 6;
+        const arrowLength = 8;
+        const arrowWidth = 5;
         const phase = (performance.now() * 0.05) % spacing;
         this.ctx.strokeStyle = '#7a7a7a';
         this.ctx.lineWidth = 2;
@@ -187,10 +240,11 @@ export class Renderer {
     /**
      * Draw a single block
      */
-    private drawBlock(block: Block, isHovered: boolean, isSelected: boolean): void {
+    private drawBlock(block: Block, isHovered: boolean, isSelected: boolean, isInspected: boolean = false, toolId: string = '', timerCountdown: number | null = null): void {
         const bounds = block.getBounds();
         const centerX = bounds.x + bounds.width / 2;
         const centerY = bounds.y + bounds.height / 2;
+        const id = block.id;
 
         // Draw block background
         this.ctx.fillStyle = block.getColor();
@@ -198,7 +252,12 @@ export class Renderer {
 
         // Draw border
         if (isHovered) {
-            this.ctx.strokeStyle = '#ff0000';
+            // Delete tool = red, place/select have their own visuals, everything else = light blue
+            if (toolId === 'delete') {
+                this.ctx.strokeStyle = '#ff4444';
+            } else {
+                this.ctx.strokeStyle = '#66ccff';
+            }
             this.ctx.lineWidth = 2;
         } else if (isSelected) {
             this.ctx.strokeStyle = '#00ff00';
@@ -209,37 +268,34 @@ export class Renderer {
         }
         this.ctx.strokeRect(bounds.x, bounds.y, bounds.width, bounds.height);
 
-        // Draw icon
-        const iconPath = block.getIcon();
-        if (iconPath.endsWith('.svg')) {
-            // Try to load and draw SVG icon
-            const icon = this.iconCache.get(iconPath);
-            if (icon) {
-                const iconSize = Math.min(bounds.width, bounds.height) * 0.6;
-                const iconX = bounds.x + (bounds.width - iconSize) / 2;
-                const iconY = bounds.y + (bounds.height - iconSize) / 2;
-                this.ctx.drawImage(icon, iconX, iconY, iconSize, iconSize);
-            } else {
-                // Fallback: load icon asynchronously
-                this.loadIcon(iconPath).then(img => {
-                    if (img) {
-                        // Force re-render
-                    }
-                });
-                // Fallback to text while loading
-                this.ctx.fillStyle = '#ffffff';
-                this.ctx.font = 'bold 16px sans-serif';
-                this.ctx.textAlign = 'center';
-                this.ctx.textBaseline = 'middle';
-                this.ctx.fillText('?', centerX, centerY);
-            }
+        // --- Icon fade logic ---
+        // Icon is only visible when hovered or inspected, fades in to 0.5, fades out otherwise
+        const wantsIcon = isHovered || isInspected;
+        const TARGET_ICON_ALPHA = 0.5;
+        let currentIconAlpha = this.iconAlpha.get(id) ?? 0;
+        if (wantsIcon) {
+            currentIconAlpha = Math.min(TARGET_ICON_ALPHA, currentIconAlpha + this.ICON_FADE_SPEED);
         } else {
-            // Fallback to text for non-SVG icons
-            this.ctx.fillStyle = '#ffffff';
-            this.ctx.font = 'bold 16px sans-serif';
-            this.ctx.textAlign = 'center';
-            this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(iconPath, centerX, centerY);
+            currentIconAlpha = Math.max(0, currentIconAlpha - this.ICON_FADE_SPEED);
+        }
+        this.iconAlpha.set(id, currentIconAlpha);
+
+        // Draw icon if alpha > 0
+        if (currentIconAlpha > 0) {
+            const iconPath = block.getIcon();
+            if (iconPath.endsWith('.svg')) {
+                const icon = this.iconCache.get(iconPath);
+                if (icon) {
+                    const iconSize = Math.min(bounds.width, bounds.height) * 0.6;
+                    const iconX = bounds.x + (bounds.width - iconSize) / 2;
+                    const iconY = bounds.y + (bounds.height - iconSize) / 2;
+                    this.ctx.globalAlpha = currentIconAlpha;
+                    this.ctx.drawImage(icon, iconX, iconY, iconSize, iconSize);
+                    this.ctx.globalAlpha = 1.0;
+                } else if (!this.iconFailed.has(iconPath)) {
+                    this.loadIcon(iconPath);
+                }
+            }
         }
 
         // Draw signal indicator (if block is glowing)
@@ -249,7 +305,7 @@ export class Renderer {
             this.ctx.strokeStyle = block.getColor();
             this.ctx.lineWidth = 2;
             this.ctx.strokeRect(bounds.x - 2, bounds.y - 2, bounds.width + 4, bounds.height + 4);
-            this.ctx.shadowColor = 'transparent'; // Reset shadow
+            this.ctx.shadowColor = 'transparent';
         }
 
         // Draw binary signal (white text on top of block)
@@ -273,33 +329,74 @@ export class Renderer {
                 this.ctx.fillText(lines[i], bounds.x + 4, bounds.y + 4 + i * 14);
             }
         }
+
+        // Draw timer countdown above block
+        if (block.type === 'timer' && timerCountdown !== null) {
+            const secs = timerCountdown.toFixed(2); // e.g. "0.94"
+            const label = secs + 's';
+            this.ctx.font = 'bold 11px monospace';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'bottom';
+            // Dark pill background
+            const tw = this.ctx.measureText(label).width + 8;
+            const th = 14;
+            const tx = centerX - tw / 2;
+            const ty = bounds.y - th - 2;
+            this.ctx.fillStyle = 'rgba(0,0,0,0.72)';
+            this.ctx.fillRect(tx, ty, tw, th);
+            // Text — color shifts red→yellow→green as it counts down
+            const ratio = Math.min(1, timerCountdown / ((block.properties.duration ?? 1000) / 1000));
+            const r = Math.round(255 * Math.min(1, 2 * (1 - ratio)));
+            const g = Math.round(255 * Math.min(1, 2 * ratio));
+            this.ctx.fillStyle = `rgb(${r},${g},60)`;
+            this.ctx.fillText(label, centerX, bounds.y - 2);
+        }
+
+        // --- Tooltip fade logic ---
+        let currentTooltipAlpha = this.tooltipAlpha.get(id) ?? 0;
+        if (isInspected) {
+            currentTooltipAlpha = Math.min(1, currentTooltipAlpha + this.TOOLTIP_FADE_SPEED);
+        } else {
+            currentTooltipAlpha = Math.max(0, currentTooltipAlpha - this.TOOLTIP_FADE_SPEED);
+        }
+        this.tooltipAlpha.set(id, currentTooltipAlpha);
+
+        // Draw name tooltip with fade
+        if (currentTooltipAlpha > 0) {
+            const label = block.getName();
+            this.ctx.globalAlpha = currentTooltipAlpha;
+            this.ctx.fillStyle = 'rgba(0,0,0,0.65)';
+            const textW = this.ctx.measureText(label).width + 16;
+            this.ctx.fillRect(centerX - textW / 2, bounds.y - 28, textW, 22);
+            this.ctx.fillStyle = '#ffffff';
+            this.ctx.font = 'bold 13px sans-serif';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(label, centerX, bounds.y - 17);
+            this.ctx.globalAlpha = 1.0;
+        }
     }
 
     /**
-     * Draw block preview (transparent)
+     * Draw block preview (transparent). Hidden when placement is blocked.
      */
-    private drawBlockPreview(block: Block, x: number, y: number): void {
+    private drawBlockPreview(block: Block, x: number, y: number, isBlocked: boolean = false): void {
+        if (isBlocked) return;
+
         const bounds = { x, y, width: block.getWidth(), height: block.getHeight() };
 
-        // Draw semi-transparent block
-        this.ctx.fillStyle = block.getColor();
+        // Draw semi-transparent filled block
         this.ctx.globalAlpha = 0.5;
+        this.ctx.fillStyle = block.getColor();
         this.ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
-        this.ctx.globalAlpha = 1.0;
 
-        // Draw dashed border
+        // Solid border matching block color
+        this.ctx.globalAlpha = 0.7;
         this.ctx.strokeStyle = block.getColor();
         this.ctx.lineWidth = 2;
-        this.ctx.setLineDash([4, 4]);
         this.ctx.strokeRect(bounds.x, bounds.y, bounds.width, bounds.height);
-        this.ctx.setLineDash([]);
 
-        // Draw grid snap indicator
-        this.ctx.strokeStyle = '#cccccc';
-        this.ctx.lineWidth = 1;
-        this.ctx.setLineDash([2, 2]);
-        this.ctx.strokeRect(bounds.x - 4, bounds.y - 4, bounds.width + 8, bounds.height + 8);
-        this.ctx.setLineDash([]);
+        this.ctx.globalAlpha = 1.0;
     }
 
     /**

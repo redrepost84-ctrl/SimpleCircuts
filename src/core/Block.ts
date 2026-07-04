@@ -12,6 +12,9 @@ export class Block {
     inputIds: string[] = [];
     outputIds: string[] = [];
     private ticksSinceActivation: number = -1;
+    // Timer-specific: queued delayed input changes so a button's short pulse stays short after the delay.
+    timerEvents: Array<{ value: number; ticks: number }> = [];
+    timerLastInputSignal: number = 0;
 
     constructor(type: BlockType, x: number, y: number) {
         this.id = `block_${blockIdCounter++}`;
@@ -40,6 +43,38 @@ export class Block {
         this.snapToGrid();
     }
 
+    static fromSnapshot(data: {
+        id?: string;
+        type: BlockType;
+        x: number;
+        y: number;
+        signal?: number;
+        properties?: Record<string, any>;
+    }): Block {
+        const definition = BlockRegistry.getDefinition(data.type);
+        if (!definition) {
+            throw new Error(`Unknown block type: ${data.type}`);
+        }
+
+        const block = new Block(data.type, data.x + definition.width / 2, data.y + definition.height / 2);
+        block.x = data.x;
+        block.y = data.y;
+        block.signal = data.signal === 1 ? 1 : 0;
+        block.properties = { ...block.properties, ...(data.properties || {}) };
+        block.inputIds = [];
+        block.outputIds = [];
+
+        if (data.id) {
+            block.id = data.id;
+            const numericId = Number(data.id.replace(/^block_/, ''));
+            if (Number.isFinite(numericId)) {
+                blockIdCounter = Math.max(blockIdCounter, numericId + 1);
+            }
+        }
+
+        return block;
+    }
+
     snapToGrid(gridSize: number = 32): void {
         const centerX = this.x + this.getWidth() / 2;
         const centerY = this.y + this.getHeight() / 2;
@@ -50,11 +85,13 @@ export class Block {
     }
 
     getWidth(): number {
+        if (this.properties._computedWidth !== undefined) return this.properties._computedWidth;
         const def = BlockRegistry.getDefinition(this.type);
         return def?.width || 32;
     }
 
     getHeight(): number {
+        if (this.properties._computedHeight !== undefined) return this.properties._computedHeight;
         const def = BlockRegistry.getDefinition(this.type);
         return def?.height || 32;
     }

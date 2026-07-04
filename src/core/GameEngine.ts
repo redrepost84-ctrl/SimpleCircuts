@@ -7,8 +7,11 @@ import { DeleteTool } from '../tools/DeleteTool';
 import { WireTool } from '../tools/WireTool';
 import { PulseTool } from '../tools/PulseTool';
 import { EditTool } from '../tools/EditTool';
+import { SelectionTool } from '../tools/SelectionTool';
 import { Tool } from '../tools/Tool';
 import { BlockType } from './BlockRegistry';
+import { CircuitSaveData } from './SignalSystem';
+import { triggerSound } from './SoundEngine';
 
 const TICK_SPEED = 20; // ms
 
@@ -37,6 +40,10 @@ export class GameEngine {
     private onBlockSelected: (block: Block | null) => void = () => {};
     private onPulseAdded: (blockId: string) => void = () => {};
     private onToolChangedCallback: (toolId: string) => void = () => {};
+    private onBlockInspectedCallback: (block: Block, cx: number, cy: number) => void = () => {};
+    private onBlockUninspectedCallback: () => void = () => {};
+    private onMouseMoveCallback: (x: number, y: number) => void = () => {};
+    private inspectedBlockId: string | null = null;
 
     constructor(canvasElement: HTMLCanvasElement) {
         this.canvas = canvasElement;
@@ -45,7 +52,21 @@ export class GameEngine {
 
         this.initializeTools();
         this.setupEventListeners();
+        this.setupSoundHandler();
         this.start();
+    }
+
+    private setupSoundHandler(): void {
+        this.signalSystem.setOnSoundTriggered((block) => {
+            triggerSound(
+                block.id,
+                block.properties.preset || 'beep',
+                block.properties.customFile || '',
+                block.properties.volume ?? 1,
+                block.properties.pitch ?? 1,
+                block.properties.speed ?? 1
+            );
+        });
     }
 
     private initializeTools(): void {
@@ -58,12 +79,14 @@ export class GameEngine {
         const wireTool = new WireTool(this.signalSystem, (wire) => this.onWireCreated(wire));
         const pulseTool = new PulseTool(this.signalSystem, (blockId) => this.onPulseAdded(blockId));
         const editTool = new EditTool(this.signalSystem, (block) => this.onBlockSelected(block));
+        const selectTool = new SelectionTool(this.signalSystem);
 
         this.tools.set('place', placeTool);
         this.tools.set('delete', deleteTool);
         this.tools.set('wire', wireTool);
         this.tools.set('pulse', pulseTool);
         this.tools.set('edit', editTool);
+        this.tools.set('select', selectTool);
     }
 
     private setupEventListeners(): void {
@@ -94,6 +117,23 @@ export class GameEngine {
         }
 
         const [worldX, worldY] = this.renderer.canvasToWorld(x, y);
+        this.onMouseMoveCallback(worldX, worldY);
+
+        if (this.inspectedBlockId) {
+            const block = this.signalSystem.getBlock(this.inspectedBlockId);
+            if (block) {
+                const bounds = block.getBounds();
+                if (worldX < bounds.x || worldX > bounds.x + bounds.width ||
+                    worldY < bounds.y || worldY > bounds.y + bounds.height) {
+                    this.inspectedBlockId = null;
+                    this.onBlockUninspectedCallback();
+                }
+            } else {
+                this.inspectedBlockId = null;
+                this.onBlockUninspectedCallback();
+            }
+        }
+
         const currentTool = this.tools.get(this.currentToolId);
         if (currentTool) {
             currentTool.onMouseMove(worldX, worldY);
@@ -104,8 +144,15 @@ export class GameEngine {
         const rect = this.canvas.getBoundingClientRect();
         const x = event.clientX - rect.left;
         const y = event.clientY - rect.top;
+        const [worldX, worldY] = this.renderer.canvasToWorld(x, y);
 
         if (event.button === 2) {
+            const block = this.signalSystem.getBlockAt(worldX, worldY);
+            if (block) {
+                this.inspectedBlockId = block.id;
+                this.onBlockInspectedCallback(block, event.clientX, event.clientY);
+                return;
+            }
             this.isPanning = true;
             this.lastPanX = x;
             this.lastPanY = y;
@@ -116,10 +163,9 @@ export class GameEngine {
             return;
         }
 
-        const [worldX, worldY] = this.renderer.canvasToWorld(x, y);
         const currentTool = this.tools.get(this.currentToolId);
         if (currentTool) {
-            currentTool.onMouseDown(worldX, worldY);
+            currentTool.onMouseDown(worldX, worldY, event);
         }
     }
 
@@ -168,6 +214,8 @@ export class GameEngine {
             this.setCurrentTool('pulse');
         } else if (key === '5') {
             this.setCurrentTool('edit');
+        } else if (key === '6') {
+            this.setCurrentTool('select');
         } else if (key === 'T') {
             this.renderer.showWires = !this.renderer.showWires;
         } else if (key === 'B') {
@@ -198,13 +246,25 @@ export class GameEngine {
         const previewBlock = currentTool?.getPreviewBlock() || null;
         const previewWire = currentTool?.getPreviewWire() || null;
         const toolHoveredBlockId = currentTool?.getHoveredBlockId() || null;
+        const multiSelectedBlockIds = currentTool?.getSelectedBlockIds() || [];
+        const selectionRect = currentTool?.getSelectionRect() || null;
+        const isPlacementBlocked = (currentTool as any)?.isPlacementBlocked?.() ?? false;
+        const hoveredWireId = (currentTool as any)?.getHoveredWireId?.() ?? null;
+        const isDragging = (currentTool as any)?.isDragging?.() ?? false;
 
         this.renderer.render(
             this.signalSystem,
             toolHoveredBlockId,
             this.selectedBlockId,
             previewBlock ? { block: previewBlock, x: previewBlock.x, y: previewBlock.y } : null,
-            previewWire
+            previewWire,
+            this.inspectedBlockId,
+            multiSelectedBlockIds,
+            selectionRect,
+            isPlacementBlocked,
+            this.currentToolId,
+            hoveredWireId,
+            isDragging
         );
 
         this.gameLoopId = requestAnimationFrame(this.gameLoop);
@@ -290,10 +350,78 @@ export class GameEngine {
         this.onToolChangedCallback = callback;
     }
 
+    onBlockInspected(callback: (block: Block, cx: number, cy: number) => void): void {
+        this.onBlockInspectedCallback = callback;
+    }
+
+    onBlockUninspected(callback: () => void): void {
+        this.onBlockUninspectedCallback = callback;
+    }
+
+    onMouseMove(callback: (x: number, y: number) => void): void {
+        this.onMouseMoveCallback = callback;
+    }
+
     updateEditProperty(key: string, value: any): void {
         const editTool = this.tools.get('edit') as EditTool;
         if (editTool) {
             editTool.updateProperty(key, value);
         }
+    }
+
+    clearBoard(): void {
+        this.signalSystem.clearBoard();
+        this.selectedBlockId = null;
+        this.inspectedBlockId = null;
+        this.onBlockSelected(null);
+        this.onBlockUninspectedCallback();
+    }
+
+    exportCircuitData(): CircuitSaveData {
+        return this.signalSystem.exportCircuit();
+    }
+
+    importCircuitData(data: CircuitSaveData, replace: boolean = true): void {
+        if (replace) {
+            this.clearBoard();
+        }
+        this.signalSystem.importCircuit(data);
+    }
+
+    getSelectedBlockType(): BlockType | null {
+        const placeTool = this.tools.get('place') as PlaceTool;
+        return placeTool?.getSelectedBlockType() || null;
+    }
+
+    getBlockCountByType(type: BlockType): number {
+        return this.signalSystem.getBlockCountByType(type);
+    }
+
+    getBlockCountBySignal(type: BlockType, signal: number): number {
+        return this.signalSystem.getBlockCountBySignal(type, signal);
+    }
+
+    getWireCount(): number {
+        return this.signalSystem.getWireCount();
+    }
+
+    getBlockConnectionCount(blockId: string): number {
+        return this.signalSystem.getBlockConnectionCount(blockId);
+    }
+
+    getCameraGridPosition(): { x: number; y: number } {
+        const rect = this.canvas.getBoundingClientRect();
+        const [worldX, worldY] = this.renderer.canvasToWorld(rect.width / 2, rect.height / 2);
+        return {
+            x: Math.round(worldX / 32),
+            y: Math.round(worldY / 32)
+        };
+    }
+
+    getBlockScreenCenter(block: Block): [number, number] {
+        const bounds = block.getBounds();
+        const centerX = bounds.x + bounds.width / 2;
+        const centerY = bounds.y + bounds.height / 2;
+        return this.renderer.worldToCanvas(centerX, centerY);
     }
 }

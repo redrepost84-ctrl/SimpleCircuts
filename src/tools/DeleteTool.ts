@@ -33,7 +33,7 @@ export class DeleteTool extends Tool {
 
         if (!this.hoveredBlockId) {
             let nearestWireId: string | null = null;
-            let nearestDistance = 6;
+            let nearestDistance = 10;
 
             for (const wire of this.signalSystem.getAllWires()) {
                 const fromBlock = this.signalSystem.getBlock(wire.fromBlockId);
@@ -114,6 +114,10 @@ export class DeleteTool extends Tool {
 
     getHoveredBlockId(): string | null {
         return this.hoveredBlockId;
+    }
+
+    getHoveredWireId(): string | null {
+        return this.hoveredWireId;
     }
 
     reset(): void {

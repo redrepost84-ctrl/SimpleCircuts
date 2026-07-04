@@ -9,6 +9,7 @@ export class PlaceTool extends Tool {
     private previewX: number = 0;
     private previewY: number = 0;
     private onBlockPlaced: (block: Block) => void;
+    private blocked: boolean = false;
 
     constructor(
         signalSystem: SignalSystem,
@@ -23,13 +24,41 @@ export class PlaceTool extends Tool {
         this.selectedBlockType = type;
     }
 
+    getSelectedBlockType(): BlockType | null {
+        return this.selectedBlockType;
+    }
+
+    isPlacementBlocked(): boolean {
+        return this.blocked;
+    }
+
+    private checkBlocked(preview: Block): boolean {
+        const pb = preview.getBounds();
+        for (const block of this.signalSystem.getAllBlocks()) {
+            const bb = block.getBounds();
+            // AABB overlap
+            if (
+                pb.x < bb.x + bb.width &&
+                pb.x + pb.width > bb.x &&
+                pb.y < bb.y + bb.height &&
+                pb.y + pb.height > bb.y
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     onMouseMove(x: number, y: number): void {
         this.previewX = x;
         this.previewY = y;
+        const preview = this.getPreviewBlock();
+        this.blocked = preview ? this.checkBlocked(preview) : false;
     }
 
     onMouseDown(x: number, y: number): void {
         if (!this.selectedBlockType) return;
+        if (this.blocked) return;
 
         // Place block at cursor position (centered)
         const block = new Block(this.selectedBlockType, x, y);
@@ -64,6 +93,7 @@ export class PlaceTool extends Tool {
     }
 
     reset(): void {
-        this.selectedBlockType = null;
+        // Do not clear selectedBlockType — preserve it so switching back to
+        // place tool keeps the last-used block selected and the preview live.
     }
 }

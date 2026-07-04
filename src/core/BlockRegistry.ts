@@ -25,7 +25,7 @@ export type BlockType =
     | 'and'
     | 'or'
     | 'xor'
-    | 'xnand'
+    | 'nand'
     | 'xnor'
     | 'toggle'
     | 'button'
@@ -117,13 +117,13 @@ export class BlockRegistry {
 
         this.register({
             id: 10,
-            name: 'XNAND',
-            description: 'Outputs 0 only when all connected inputs are 1.',
-            type: 'xnand',
+            name: 'NAND',
+            description: 'Outputs 1 unless all connected inputs are 1. (Inverse of AND)',
+            type: 'nand',
             color: '#1a1a4d',
             width: 32,
             height: 32,
-            icon: 'assets/icons/xnand-icon.svg',
+            icon: 'assets/icons/nand-icon.svg',
             category: 'logic',
             properties: {
                 inputs: { type: 'number', label: 'Inputs', default: 2, min: 1, max: 10 }
@@ -207,7 +207,10 @@ export class BlockRegistry {
             width: 32,
             height: 32,
             icon: 'assets/icons/led-icon.svg',
-            category: 'output'
+            category: 'output',
+            properties: {
+                color: { type: 'string', label: 'Glow Color', default: '#ff2222' }
+            }
         });
 
         this.register({
@@ -221,8 +224,11 @@ export class BlockRegistry {
             icon: 'assets/icons/sound-icon.svg',
             category: 'output',
             properties: {
-                soundId: { type: 'string', label: 'Sound ID', default: 'beep' },
-                volume: { type: 'number', label: 'Volume', default: 1.0, min: 0, max: 1 }
+                preset: { type: 'select', label: 'Preset Sound', default: 'beep', options: ['beep', 'click', 'buzz', 'ding', 'alarm', 'custom'] },
+                customFile: { type: 'string', label: 'Custom File URL', default: '' },
+                volume: { type: 'number', label: 'Volume', default: 1.0, min: 0, max: 1 },
+                pitch: { type: 'number', label: 'Pitch (×)', default: 1.0, min: 0.1, max: 8.0 },
+                speed: { type: 'number', label: 'Speed (×)', default: 1.0, min: 0.1, max: 8.0 }
             }
         });
 

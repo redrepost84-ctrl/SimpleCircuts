@@ -5,6 +5,7 @@ import { SignalSystem } from '../core/SignalSystem';
 export class EditTool extends Tool {
     private signalSystem: SignalSystem;
     private selectedBlockId: string | null = null;
+    private _hoveredBlockId: string | null = null;
     private onBlockSelected: (block: Block | null) => void;
 
     constructor(signalSystem: SignalSystem, onBlockSelected: (block: Block | null) => void) {
@@ -14,7 +15,13 @@ export class EditTool extends Tool {
     }
 
     onMouseMove(x: number, y: number): void {
-        // No-op
+        this._hoveredBlockId = null;
+        for (const block of this.signalSystem.getAllBlocks()) {
+            if (block.containsPoint(x, y)) {
+                this._hoveredBlockId = block.id;
+                break;
+            }
+        }
     }
 
     onMouseDown(x: number, y: number): void {
@@ -53,7 +60,7 @@ export class EditTool extends Tool {
     }
 
     getHoveredBlockId(): string | null {
-        return null;
+        return this._hoveredBlockId;
     }
 
     getSelectedBlockId(): string | null {
