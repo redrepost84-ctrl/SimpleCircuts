@@ -801,34 +801,18 @@ export class UIManager {
     private startCoordinateTracking(): void {
         if (this.coordinateFrameId) {
             cancelAnimationFrame(this.coordinateFrameId);
+            this.coordinateFrameId = null;
         }
 
-        const updateCoordinates = () => {
-            // Get mouse position relative to the canvas via input and camera systems
-            const input = this.gameEngine.getInputManager ? this.gameEngine.getInputManager() : null;
-            const camera = this.gameEngine.getCamera ? this.gameEngine.getCamera() : null;
-
-            if (input && camera) {
-                const mousePos = input.getMouseScreenPosition();
-                const worldPos = camera.screenToWorld(mousePos.x, mousePos.y);
-                
-                // Assumes grid tile cells are 20 pixels wide. Modify division factor if custom
-                const gridX = Math.floor(worldPos.x / 20);
-                const gridY = Math.floor(worldPos.y / 20);
-
-                if (this.coordinateReadout) {
-                    this.coordinateReadout.textContent = `X: ${gridX}, Y: ${gridY}`;
-                }
-            } else {
-                // Dynamic grid fallback system if dynamic elements uninitialized
-                const position = this.gameEngine.getCameraGridPosition();
-                this.coordinateReadout.textContent = `X: ${position.x} Y: ${position.y}`;
+        // Use the event listener instead of a requestAnimationFrame loop
+        this.gameEngine.onMouseMove((worldX, worldY) => {
+            if (this.coordinateReadout) {
+                // The grid is 32x32 based on the grid rendering logic
+                const gridX = Math.round(worldX / 32);
+                const gridY = Math.round(worldY / 32);
+                this.coordinateReadout.textContent = `X: ${gridX}, Y: ${gridY}`;
             }
-
-            this.coordinateFrameId = requestAnimationFrame(updateCoordinates);
-        };
-
-        this.coordinateFrameId = requestAnimationFrame(updateCoordinates);
+        });
     }
 
     private showPropertiesPanel(block: Block): void {
