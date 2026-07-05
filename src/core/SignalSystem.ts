@@ -114,18 +114,40 @@ export class SignalSystem {
         // 3. Handle toggle edge-detection against all their input sources
         this.evaluateToggles();
 
-        // 4. Evaluate all combinational logic gates (NOR/AND/OR/XOR/NAND/XNOR)
+        // 4. Evaluate all combinational logic gates atomically (double-buffered)
         this.evaluateLogicGates();
 
-        // 5. Evaluate outputs (LED, sound, antenna, conductor) from inputs
+        // 5. Evaluate Random blocks (probability roll)
+        this.evaluateRandom();
+
+        // 6. Evaluate outputs (LED, sound, antenna, conductor) from inputs
         this.evaluateOutputs();
 
-        // 6. Tick timer delay jobs
+        // 7. Tick timer delay jobs
         this.tickTimerJobs();
 
-        // 7. Handle one-shot side effects for active source blocks
-        //    (button expire, antenna broadcast, conductor spray)
+        // 8. Handle one-shot side effects for active source blocks
         this.processSideEffects();
+    }
+
+    // ─── Random evaluation ────────────────────────────────────────────────────
+    
+    private evaluateRandom(): void {
+        for (const block of this.blocks.values()) {
+            if (block.type !== 'random') continue;
+
+            const inputsActive = this.inputs(block).some(s => s === 1);
+            if (inputsActive) {
+                const chance = block.properties.probability ?? 0.5;
+                if (Math.random() < chance) {
+                    block.setSignal(1, 1); // one tick ON
+                } else {
+                    block.setSignal(0);
+                }
+            } else {
+                block.setSignal(0);
+            }
+        }
     }
 
     // ─── Toggle evaluation ────────────────────────────────────────────────────
@@ -153,15 +175,24 @@ export class SignalSystem {
     // ─── Combinational gates ──────────────────────────────────────────────────
 
     private evaluateLogicGates(): void {
+        const nextSignals = new Map<string, number>();
+
+        // Phase 1: Read snapshot states to avoid layout order dependencies
         for (const block of this.blocks.values()) {
             switch (block.type) {
-                case 'nor':  block.signal = this.calcNOR(block);  break;
-                case 'and':  block.signal = this.calcAND(block);  break;
-                case 'or':   block.signal = this.calcOR(block);   break;
-                case 'xor':  block.signal = this.calcXOR(block);  break;
-                case 'nand': block.signal = this.calcNAND(block); break;
-                case 'xnor': block.signal = this.calcXNOR(block); break;
+                case 'nor':  nextSignals.set(block.id, this.calcNOR(block));  break;
+                case 'and':  nextSignals.set(block.id, this.calcAND(block));  break;
+                case 'or':   nextSignals.set(block.id, this.calcOR(block));   break;
+                case 'xor':  nextSignals.set(block.id, this.calcXOR(block));  break;
+                case 'nand': nextSignals.set(block.id, this.calcNAND(block)); break;
+                case 'xnor': nextSignals.set(block.id, this.calcXNOR(block)); break;
             }
+        }
+
+        // Phase 2: Simultaneously apply calculated signals
+        for (const [id, signal] of nextSignals.entries()) {
+            const block = this.blocks.get(id);
+            if (block) block.signal = signal;
         }
     }
 
@@ -198,8 +229,6 @@ export class SignalSystem {
     }
 
     // ─── Output evaluation ────────────────────────────────────────────────────
-    // Outputs re-derive their signal from inputs every tick so they turn OFF
-    // as soon as their driving source goes off.
 
     private evaluateOutputs(): void {
         for (const block of this.blocks.values()) {
@@ -208,7 +237,6 @@ export class SignalSystem {
 
             switch (block.type) {
                 case 'led': {
-                    // ON if any input is on
                     const on = this.inputs(block).some(s => s === 1) ? 1 : 0;
                     block.signal = on;
                     break;
@@ -218,18 +246,18 @@ export class SignalSystem {
                     const wasOn = block.signal === 1;
                     const on = this.inputs(block).some(s => s === 1) ? 1 : 0;
                     block.signal = on;
-                    // Fire sound callback on rising edge only
                     if (on === 1 && !wasOn) this.onSoundTriggered(block);
                     break;
                 }
 
                 case 'antenna': {
-                    // Wired inputs OR wireless receiving
                     const wiredOn = this.inputs(block).some(s => s === 1);
-                    if (wiredOn || this.antennaReceiving.has(block.id)) {
+                    const wirelessOn = this.antennaReceiving.has(block.id);
+
+                    if (wiredOn || wirelessOn) {
                         block.signal = 1;
                     } else {
-                        block.signal = 0;
+                        block.signal = 0; 
                     }
                     break;
                 }
@@ -246,10 +274,8 @@ export class SignalSystem {
     // ─── Timer jobs ───────────────────────────────────────────────────────────
 
     private tickTimerJobs(): void {
-        // Also: queue new timer jobs for any timer blocks whose inputs just went high
         for (const block of this.blocks.values()) {
             if (block.type !== 'timer') continue;
-            // Rising edge detection for timer input
             const key = 'timer:' + block.id;
             const prevInput = this.toggleLastInput.get(key) ?? 0;
             const curInput = this.inputs(block).some(s => s === 1) ? 1 : 0;
@@ -263,9 +289,7 @@ export class SignalSystem {
             this.toggleLastInput.set(key, curInput);
         }
 
-        // Tick down and fire elapsed jobs
         for (const [timerId, jobs] of this.timerJobs.entries()) {
-            const timerBlock = this.blocks.get(timerId);
             const remaining: typeof jobs = [];
             for (const job of jobs) {
                 job.ticksRemaining--;
@@ -273,7 +297,6 @@ export class SignalSystem {
                     for (const outputId of job.outputIds) {
                         const dest = this.blocks.get(outputId);
                         if (!dest) continue;
-                        // One-tick pulse — use setSignal so updateTick expires it
                         dest.setSignal(1, 1);
                         this.timerPulsedThisTick.add(outputId);
                         if (dest.type === 'sound') this.onSoundTriggered(dest);
@@ -290,7 +313,6 @@ export class SignalSystem {
     // ─── One-shot side effects ────────────────────────────────────────────────
 
     private processSideEffects(): void {
-        // Clear last tick's antenna wireless receives
         this.antennaReceiving.clear();
 
         for (const block of this.blocks.values()) {
@@ -299,21 +321,23 @@ export class SignalSystem {
             switch (block.type) {
                 case 'button':
                 case 'random':
-                    // These produce a one-tick pulse then go back to 0
                     block.setSignal(0);
                     break;
 
                 case 'antenna': {
-                    // Broadcast to all same-channel antennas for next tick
-                    const ch = block.properties.channel || 'A';
-                    for (const id of this.antennaChannels.get(ch) || []) {
-                        if (id !== block.id) this.antennaReceiving.add(id);
+                    const isWiredInputOn = this.inputs(block).some(s => s === 1);
+
+                    if (isWiredInputOn) {
+                        const ch = block.properties.channel || 'A';
+                        for (const id of this.antennaChannels.get(ch) || []) {
+							if (id !== block.id) this.antennaReceiving.add(id);
+                        }
                     }
                     break;
                 }
 
                 case 'conductor': {
-                    // Fire all physically adjacent blocks for one tick
+                    // Activate adjacencies cleanly so they process properly on next tick cycle
                     this.activateAdjacentBlocks(block);
                     break;
                 }
@@ -328,12 +352,15 @@ export class SignalSystem {
             if (block.id === conductor.id) continue;
             const bb = block.getBounds();
             if (
-                Math.abs(b.x + b.width  - bb.x)            <= t ||
-                Math.abs(bb.x + bb.width  - b.x)           <= t ||
-                Math.abs(b.y + b.height - bb.y)             <= t ||
-                Math.abs(bb.y + bb.height - b.y)            <= t
+                Math.abs(b.x + b.width  - bb.x)  <= t ||
+                Math.abs(bb.x + bb.width  - b.x) <= t ||
+                Math.abs(b.y + b.height - bb.y)  <= t ||
+                Math.abs(bb.y + bb.height - b.y) <= t
             ) {
-                block.setSignal(1, 1);
+                // Give it an extra tick padding duration (2 ticks) so it survives
+                // the updateTick() decay phase at the start of the next cycle, 
+                // allowing logic gates to cleanly evaluate its state.
+                block.setSignal(1, 2);
             }
         }
     }
@@ -408,13 +435,10 @@ export class SignalSystem {
         return c;
     }
 
-    /**
-     * Returns the max remaining seconds across all pending timer jobs for a block, or null if idle.
-     */
     getTimerCountdown(blockId: string): number | null {
         const jobs = this.timerJobs.get(blockId);
         if (!jobs || jobs.length === 0) return null;
         const maxTicks = Math.max(...jobs.map(j => j.ticksRemaining));
-        return maxTicks * 0.02; // ticks × 20ms = seconds
+        return maxTicks * 0.02; 
     }
 }

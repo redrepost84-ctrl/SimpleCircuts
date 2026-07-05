@@ -183,7 +183,7 @@ export class UIManager {
     /**
      * Attach hover listeners that show/hide the shared fixed tooltip next to an item.
      * side: 'right' = tooltip appears to the right of the item (left sidebar)
-     *       'left'  = tooltip appears to the left  (right sidebar)
+     * 'left'  = tooltip appears to the left  (right sidebar)
      */
     private attachTooltip(item: HTMLElement, text: string, side: 'left' | 'right'): void {
         item.addEventListener('mouseenter', () => {
@@ -517,34 +517,14 @@ export class UIManager {
             const text = await file.text();
             const data = JSON.parse(text) as CircuitSaveData;
             this.gameEngine.importCircuitData(data, true);
-        } catch (error) {
+            } catch (error) {
             window.alert('That JSON could not be opened as a SimpleCircuits build.');
             console.error(error);
         }
     }
 
     private saveContraption(): void {
-        const api = (window as any).electronAPI;
-
-        // ── ELECTRON FILE SYSTEM SAVE ROUTINE ──────────────────────────────────
-        if (api?.isElectron) {
-            this.savePopover.classList.add('hidden');
-            
-            // Get data structure ready
-            const data = this.gameEngine.exportCircuitData();
-            const jsonString = JSON.stringify(data, null, 2);
-
-            // Trigger the native main process dialog to save in Saves/Contraptions
-            api.saveContraption(jsonString).then((result: any) => {
-                if (result.ok) {
-                    // Update your visual UI panel listing if you need to
-                    this.buildContraptionsList();
-                }
-            });
-            return;
-        }
-
-        // ── BROWSER LOCALSTORAGE FALLBACK ROUTINE ──────────────────────────────
+        // ALWAYS route contraptions save logic into LocalStorage shelf flow
         const contraptions = this.getContraptions();
         const defaultName = `Contraption ${contraptions.length + 1}`;
         
@@ -617,8 +597,6 @@ export class UIManager {
         cancelBtn.addEventListener('click', onCancelClick);
         input.addEventListener('keydown', onKeyDown);
     }
-
-   
 
     private buildContraptionsList(): void {
         const contraptions = this.getContraptions();
@@ -821,13 +799,36 @@ export class UIManager {
     }
 
     private startCoordinateTracking(): void {
-        if (this.coordinateFrameId !== null) return;
-        const track = () => {
-            const position = this.gameEngine.getCameraGridPosition();
-            this.coordinateReadout.textContent = `X: ${position.x} Y: ${position.y}`;
-            this.coordinateFrameId = requestAnimationFrame(track);
+        if (this.coordinateFrameId) {
+            cancelAnimationFrame(this.coordinateFrameId);
+        }
+
+        const updateCoordinates = () => {
+            // Get mouse position relative to the canvas via input and camera systems
+            const input = this.gameEngine.getInputManager ? this.gameEngine.getInputManager() : null;
+            const camera = this.gameEngine.getCamera ? this.gameEngine.getCamera() : null;
+
+            if (input && camera) {
+                const mousePos = input.getMouseScreenPosition();
+                const worldPos = camera.screenToWorld(mousePos.x, mousePos.y);
+                
+                // Assumes grid tile cells are 20 pixels wide. Modify division factor if custom
+                const gridX = Math.floor(worldPos.x / 20);
+                const gridY = Math.floor(worldPos.y / 20);
+
+                if (this.coordinateReadout) {
+                    this.coordinateReadout.textContent = `X: ${gridX}, Y: ${gridY}`;
+                }
+            } else {
+                // Dynamic grid fallback system if dynamic elements uninitialized
+                const position = this.gameEngine.getCameraGridPosition();
+                this.coordinateReadout.textContent = `X: ${position.x} Y: ${position.y}`;
+            }
+
+            this.coordinateFrameId = requestAnimationFrame(updateCoordinates);
         };
-        this.coordinateFrameId = requestAnimationFrame(track);
+
+        this.coordinateFrameId = requestAnimationFrame(updateCoordinates);
     }
 
     private showPropertiesPanel(block: Block): void {

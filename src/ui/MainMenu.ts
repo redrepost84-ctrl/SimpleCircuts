@@ -1,5 +1,7 @@
 import { GameEngine } from '../core/GameEngine';
 import { CircuitSaveData } from '../core/SignalSystem';
+// Import package.json directly so esbuild can inline the version dynamically!
+import pkg from '../../package.json';
 
 const AUTOSAVE_KEY = 'simplecircuits.autosave';
 const AUTOSAVE_INTERVAL_MS = 15000;
@@ -72,6 +74,7 @@ export class MainMenu {
         this.spawnBlocks();
         this.buildWires();
         this.setupButtons();
+        this.updateVersionDisplay();
         this.updateContinueButton();
         this.startAnimation();
     }
@@ -91,6 +94,16 @@ export class MainMenu {
         if (this.animFrameId !== null) {
             cancelAnimationFrame(this.animFrameId);
             this.animFrameId = null;
+        }
+    }
+
+    // ── Version Sync ──────────────────────────────────────────────────────────
+
+    private updateVersionDisplay(): void {
+        const versionEl = document.getElementById('menu-version');
+        if (versionEl) {
+            // Uses the exact version from package.json automatically!
+            versionEl.textContent = `v${pkg.version} - SimpleCircuits`;
         }
     }
 
