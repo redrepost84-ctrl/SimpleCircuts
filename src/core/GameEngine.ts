@@ -201,6 +201,11 @@ export class GameEngine {
     }
 
     private onKeyDown(event: KeyboardEvent): void {
+        const target = event.target as HTMLElement;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+            return; // Ignore hotkeys when typing in properties
+        }
+
         const key = event.key.toUpperCase();
 
         // Tool hotkeys

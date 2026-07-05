@@ -120,13 +120,17 @@ export class Renderer {
         for (const block of signalSystem.getAllBlocks()) {
             const isMultiSelected = multiSelectedBlockIds.includes(block.id);
             const timerCountdown = block.type === 'timer' ? signalSystem.getTimerCountdown(block.id) : null;
+            const batteryLife = block.type === 'battery' ? signalSystem.getBatteryLife(block.id) : null;
+            const counterValue = block.type === 'counter' ? signalSystem.getCounterValue(block.id) : null;
             this.drawBlock(
                 block,
                 block.id === hoveredBlockId,
                 !isDragging && (block.id === selectedBlockId || isMultiSelected),
                 block.id === inspectedBlockId,
                 currentToolId,
-                timerCountdown
+                timerCountdown,
+                batteryLife,
+                counterValue
             );
         }
 
@@ -240,7 +244,7 @@ export class Renderer {
     /**
      * Draw a single block
      */
-    private drawBlock(block: Block, isHovered: boolean, isSelected: boolean, isInspected: boolean = false, toolId: string = '', timerCountdown: number | null = null): void {
+    private drawBlock(block: Block, isHovered: boolean, isSelected: boolean, isInspected: boolean = false, toolId: string = '', timerCountdown: number | null = null, batteryLife: number | null = null, counterValue: number | null = null): void {
         const bounds = block.getBounds();
         const centerX = bounds.x + bounds.width / 2;
         const centerY = bounds.y + bounds.height / 2;
@@ -348,8 +352,48 @@ export class Renderer {
             const ratio = Math.min(1, timerCountdown / ((block.properties.duration ?? 1000) / 1000));
             const r = Math.round(255 * Math.min(1, 2 * (1 - ratio)));
             const g = Math.round(255 * Math.min(1, 2 * ratio));
-            this.ctx.fillStyle = `rgb(${r},${g},60)`;
-            this.ctx.fillText(label, centerX, bounds.y - 2);
+            this.ctx.fillStyle = `rgb(${r},${g},0)`;
+            this.ctx.fillText(label, centerX, ty);
+        }
+
+        // Draw battery percentage above block
+        if (block.type === 'battery' && batteryLife !== null) {
+            const label = batteryLife + '%';
+            this.ctx.font = 'bold 11px monospace';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'bottom';
+            const tw = this.ctx.measureText(label).width + 8;
+            const th = 14;
+            const tx = centerX - tw / 2;
+            const ty = bounds.y - th - 2;
+            this.ctx.fillStyle = 'rgba(0,0,0,0.72)';
+            this.ctx.fillRect(tx, ty, tw, th);
+            
+            // Color shifts from green -> yellow -> red as it drains
+            const maxBattery = block.properties.maxBattery ?? 100;
+            const ratio = Math.max(0, Math.min(1, batteryLife / maxBattery));
+            const r = Math.round(255 * Math.min(1, 2 * (1 - ratio)));
+            const g = Math.round(255 * Math.min(1, 2 * ratio));
+            this.ctx.fillStyle = `rgb(${r},${g},0)`;
+            this.ctx.fillText(label, centerX, ty);
+        }
+
+        // Draw counter value above block
+        if (block.type === 'counter' && counterValue !== null) {
+            const threshold = block.properties.threshold ?? 5;
+            const label = `${counterValue}/${threshold}`;
+            this.ctx.font = 'bold 11px monospace';
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'bottom';
+            const tw = this.ctx.measureText(label).width + 8;
+            const th = 14;
+            const tx = centerX - tw / 2;
+            const ty = bounds.y - th - 2;
+            this.ctx.fillStyle = 'rgba(0,0,0,0.72)';
+            this.ctx.fillRect(tx, ty, tw, th);
+            
+            this.ctx.fillStyle = '#ff9900'; // Orange text
+            this.ctx.fillText(label, centerX, ty);
         }
 
         // --- Tooltip fade logic ---

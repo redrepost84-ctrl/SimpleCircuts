@@ -32,6 +32,16 @@ export class SignalSystem {
     // Blocks that received a timer-fired pulse this tick — evaluateOutputs must not overwrite them
     private timerPulsedThisTick: Set<string> = new Set();
 
+    // Battery state
+    private batteryLife: Map<string, number> = new Map();
+    private batteryActive: Map<string, boolean> = new Map();
+    private batteryLastInput: Map<string, number> = new Map();
+    private batteryLastDrainTick: Map<string, number> = new Map();
+
+    // Counter state
+    private counterValues: Map<string, number> = new Map();
+    private counterLastInput: Map<string, number> = new Map();
+
     setOnSoundTriggered(cb: SoundTriggerCallback): void { this.onSoundTriggered = cb; }
 
     // ─── Block / Wire management ───────────────────────────────────────────────
@@ -44,6 +54,13 @@ export class SignalSystem {
             this.antennaChannels.get(ch)!.push(block.id);
         }
         if (block.type === 'toggle') this.toggleState.set(block.id, 0);
+        if (block.type === 'battery') {
+            this.batteryLife.set(block.id, block.properties.maxBattery ?? 100);
+            this.batteryActive.set(block.id, false);
+        }
+        if (block.type === 'counter') {
+            this.counterValues.set(block.id, 0);
+        }
     }
 
     removeBlock(blockId: string): void {
@@ -57,6 +74,15 @@ export class SignalSystem {
         this.timerJobs.delete(blockId);
         this.toggleState.delete(blockId);
         this.antennaReceiving.delete(blockId);
+        
+        this.batteryLife.delete(blockId);
+        this.batteryActive.delete(blockId);
+        this.batteryLastInput.delete(blockId);
+        this.batteryLastDrainTick.delete(blockId);
+        
+        this.counterValues.delete(blockId);
+        this.counterLastInput.delete(blockId);
+
         for (const key of [...this.toggleLastInput.keys()]) {
             if (key.startsWith(blockId + ':') || key.endsWith(':' + blockId))
                 this.toggleLastInput.delete(key);
@@ -120,6 +146,10 @@ export class SignalSystem {
         // 5. Evaluate Random blocks (probability roll)
         this.evaluateRandom();
 
+        // 5b. Evaluate Battery and Counter blocks
+        this.evaluateBatteries();
+        this.evaluateCounters();
+
         // 6. Evaluate outputs (LED, sound, antenna, conductor) from inputs
         this.evaluateOutputs();
 
@@ -144,6 +174,88 @@ export class SignalSystem {
                 } else {
                     block.setSignal(0);
                 }
+            } else {
+                block.setSignal(0);
+            }
+        }
+    }
+
+    // ─── Battery evaluation ───────────────────────────────────────────────────
+
+    private evaluateBatteries(): void {
+        for (const block of this.blocks.values()) {
+            if (block.type !== 'battery') continue;
+
+            const maxBattery = block.properties.maxBattery ?? 100;
+            if (!this.batteryLife.has(block.id)) {
+                this.batteryLife.set(block.id, maxBattery);
+                this.batteryActive.set(block.id, false);
+            }
+
+            let life = this.batteryLife.get(block.id)!;
+            let active = this.batteryActive.get(block.id) || false;
+
+            const inSig = this.inputs(block).some(s => s === 1) ? 1 : 0;
+            const lastIn = this.batteryLastInput.get(block.id) || 0;
+
+            // Toggle on rising edge
+            if (inSig === 1 && lastIn === 0 && life > 0) {
+                active = !active;
+                this.batteryActive.set(block.id, active);
+                if (active) {
+                    this.batteryLastDrainTick.set(block.id, this.tickCount);
+                }
+            }
+            this.batteryLastInput.set(block.id, inSig);
+
+            if (active && life > 0) {
+                const drainInterval = block.properties.drainInterval ?? 1.0;
+                const drainTicks = Math.round(drainInterval * (1000 / 20)); // ticks per 1%
+                const lastDrain = this.batteryLastDrainTick.get(block.id) || this.tickCount;
+
+                if (this.tickCount - lastDrain >= drainTicks) {
+                    life--;
+                    this.batteryLife.set(block.id, life);
+                    this.batteryLastDrainTick.set(block.id, this.tickCount);
+                    if (life <= 0) {
+                        active = false;
+                        this.batteryActive.set(block.id, false);
+                    }
+                }
+            }
+
+            block.setSignal(active && life > 0 ? 1 : 0);
+        }
+    }
+
+    // ─── Counter evaluation ───────────────────────────────────────────────────
+
+    private evaluateCounters(): void {
+        for (const block of this.blocks.values()) {
+            if (block.type !== 'counter') continue;
+
+            const threshold = block.properties.threshold ?? 5;
+            if (!this.counterValues.has(block.id)) {
+                this.counterValues.set(block.id, 0);
+            }
+
+            let val = this.counterValues.get(block.id)!;
+            const inSig = this.inputs(block).some(s => s === 1) ? 1 : 0;
+            const lastIn = this.counterLastInput.get(block.id) || 0;
+
+            // Increment on rising edge
+            if (inSig === 1 && lastIn === 0) {
+                val++;
+                this.counterValues.set(block.id, val);
+            }
+            this.counterLastInput.set(block.id, inSig);
+
+            if (val >= threshold) {
+                // Emit pulse, reset to 0
+                block.setSignal(1, 1);
+                this.counterValues.set(block.id, 0);
+            } else if (block.signal === 1) {
+                // It's pulsing this tick, leave it so updateTick() decays it next tick
             } else {
                 block.setSignal(0);
             }
@@ -440,5 +552,13 @@ export class SignalSystem {
         if (!jobs || jobs.length === 0) return null;
         const maxTicks = Math.max(...jobs.map(j => j.ticksRemaining));
         return maxTicks * 0.02; 
+    }
+
+    getBatteryLife(blockId: string): number | null {
+        return this.batteryLife.get(blockId) ?? null;
+    }
+
+    getCounterValue(blockId: string): number | null {
+        return this.counterValues.get(blockId) ?? null;
     }
 }

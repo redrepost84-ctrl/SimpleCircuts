@@ -36,7 +36,9 @@ export type BlockType =
     | 'comment'
     | 'random'
     | 'antenna'
-    | 'conductor';
+    | 'conductor'
+    | 'battery'
+    | 'counter';
 
 export class BlockRegistry {
     private static registry: Map<BlockType, BlockDefinition> = new Map();
@@ -288,6 +290,37 @@ export class BlockRegistry {
             height: 32,
             icon: 'assets/icons/conductor-icon.svg',
             category: 'external'
+        });
+
+        this.register({
+            id: 18,
+            name: 'Battery',
+            description: 'Needs activation. Once on, it drains and outputs 1 until empty.',
+            type: 'battery',
+            color: '#0055ff', // Deep bluish saturate
+            width: 32,
+            height: 32,
+            icon: 'assets/icons/battery-icon.svg', // Will fallback to text if missing
+            category: 'output',
+            properties: {
+                maxBattery: { type: 'number', label: 'Maximum Battery', default: 100, min: 1, max: 9999 },
+                drainInterval: { type: 'number', label: 'Drain Interval (s)', default: 1.0, min: 0.1, max: 60.0 }
+            }
+        });
+
+        this.register({
+            id: 19,
+            name: 'Counter',
+            description: 'Emits a 1-tick pulse after receiving a specific number of inputs.',
+            type: 'counter',
+            color: '#ff9900',
+            width: 32,
+            height: 32,
+            icon: 'assets/icons/counter-icon.svg',
+            category: 'logic',
+            properties: {
+                threshold: { type: 'number', label: 'Threshold', default: 5, min: 1, max: 9999 }
+            }
         });
     }
 }
