@@ -17,59 +17,61 @@ export class Wire {
         this.toBlockId = toBlockId;
     }
 
-    /**
-     * Get path points for rendering
-     */
-    getPathPoints(fromBlock: Block, toBlock: Block): [number, number][] {
-        const from = fromBlock.getConnectionPoints().bottom;
-        const to = toBlock.getConnectionPoints().top;
-
-        // Simple L-shaped path
-        // Determine the horizontal or vertical segment based on block positions
-        // Prioritize horizontal connection if blocks are roughly aligned horizontally
-        // Otherwise, prioritize vertical connection
-        const path: [number, number][] = [from];
-        const dx = to[0] - from[0];
-        const dy = to[1] - from[1];
-
-        if (Math.abs(dx) > Math.abs(dy)) { // More horizontal movement
-            path.push([to[0], from[1]]); // Horizontal then vertical
-            path.push(to);
-        } else { // More vertical movement
-            path.push([from[0], to[1]]); // Vertical then horizontal
-            path.push(to);
+    static fromSnapshot(data: { id?: string; fromBlockId: string; toBlockId: string; visible?: boolean }): Wire {
+        const wire = new Wire(data.fromBlockId, data.toBlockId);
+        wire.visible = data.visible !== false;
+        if (data.id) {
+            wire.id = data.id;
+            const numericId = Number(data.id.replace(/^wire_/, ''));
+            if (Number.isFinite(numericId)) {
+                wireIdCounter = Math.max(wireIdCounter, numericId + 1);
+            }
         }
-
-        return path;
+        return wire;
     }
 
     /**
-     * Get arrow trail points showing direction
+     * Get path points for rendering.
+     * Connects from the nearest edge-center of fromBlock to the nearest edge-center of toBlock.
      */
-    getArrowTrailPoints(points: [number, number][]): [number, number][] {
-        if (points.length < 2) return [];
+    getPathPoints(fromBlock: Block, toBlock: Block): [number, number][] {
+        const fb = fromBlock.getBounds();
+        const tb = toBlock.getBounds();
 
-        // Create arrows along the line pointing toward the destination
-        const arrows: [number, number][] = [];
-        const step = 20;
+        const fcx = fb.x + fb.width / 2;
+        const fcy = fb.y + fb.height / 2;
+        const tcx = tb.x + tb.width / 2;
+        const tcy = tb.y + tb.height / 2;
 
-        for (let i = 0; i < points.length - 1; i++) {
-            const p1 = points[i];
-            const p2 = points[i + 1];
-            const dx = p2[0] - p1[0];
-            const dy = p2[1] - p1[1];
-            const len = Math.sqrt(dx * dx + dy * dy);
+        const dx = tcx - fcx;
+        const dy = tcy - fcy;
 
-            if (len === 0) continue;
-
-            const numArrows = Math.floor(len / step);
-            for (let j = 1; j <= numArrows; j++) {
-                const t = (j * step) / len;
-                arrows.push([p1[0] + dx * t, p1[1] + dy * t]);
-            }
+        // Pick the exit edge of fromBlock based on direction to target center
+        let fromX: number, fromY: number;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+            // Horizontal dominates
+            fromX = dx > 0 ? fb.x + fb.width : fb.x;
+            fromY = fcy;
+        } else {
+            // Vertical dominates
+            fromX = fcx;
+            fromY = dy > 0 ? fb.y + fb.height : fb.y;
         }
 
-        return arrows;
+        // Pick the entry edge of toBlock (opposite side)
+        let toX: number, toY: number;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+            toX = dx > 0 ? tb.x : tb.x + tb.width;
+            toY = tcy;
+        } else {
+            toX = tcx;
+            toY = dy > 0 ? tb.y : tb.y + tb.height;
+        }
+
+        return [
+            [fromX, fromY],
+            [toX, toY]
+        ];
     }
 
     /**

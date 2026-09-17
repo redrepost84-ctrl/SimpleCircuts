@@ -5,6 +5,7 @@ import { SignalSystem } from '../core/SignalSystem';
 export class PulseTool extends Tool {
     private signalSystem: SignalSystem;
     private onPulseAdded: (blockId: string) => void;
+    private _hoveredBlockId: string | null = null;
 
     constructor(signalSystem: SignalSystem, onPulseAdded: (blockId: string) => void) {
         super('pulse', 'Pulse', '⚡', '4');
@@ -13,7 +14,13 @@ export class PulseTool extends Tool {
     }
 
     onMouseMove(x: number, y: number): void {
-        // No-op
+        this._hoveredBlockId = null;
+        for (const block of this.signalSystem.getAllBlocks()) {
+            if (block.containsPoint(x, y)) {
+                this._hoveredBlockId = block.id;
+                break;
+            }
+        }
     }
 
     onMouseDown(x: number, y: number): void {
@@ -43,10 +50,10 @@ export class PulseTool extends Tool {
     }
 
     getHoveredBlockId(): string | null {
-        return null;
+        return this._hoveredBlockId;
     }
 
     reset(): void {
-        // No-op
+        this._hoveredBlockId = null;
     }
 }

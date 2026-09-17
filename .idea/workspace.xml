@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="f6b34004-9186-44d3-b8f5-6a6e2656f24a" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/.idea/SimpleCircuts.iml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/assets/icons/selection-icon.svg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/findstr" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/git" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/core/SoundEngine.ts" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/tools/SelectionTool.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/index.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/core/Block.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/core/Block.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/core/BlockRegistry.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/core/BlockRegistry.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/core/GameEngine.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/core/GameEngine.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/core/Renderer.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/core/Renderer.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/core/SignalSystem.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/core/SignalSystem.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/core/Wire.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/core/Wire.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/tools/DeleteTool.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/tools/DeleteTool.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/tools/PlaceTool.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/tools/PlaceTool.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/tools/Tool.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/tools/Tool.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/ui/UIManager.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/ui/UIManager.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/styles.css" beforeDir="false" afterPath="$PROJECT_DIR$/styles.css" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="EmbeddingIndexingInfo">
+    <option name="cachedIndexableFilesCount" value="54" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="McpProjectServerCommands">
+    <commands />
+    <urls />
+  </component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.1604313334653855" />
+      <entry key="MS500" value="1.8111634832608279" />
+      <entry key="S2" value="3.372852843647257" />
+      <entry key="S5" value="5.809205784125257" />
+      <entry key="S10" value="8.909843211285882" />
+      <entry key="S30" value="13.661279621904653" />
+      <entry key="S60" value="15.58083261773539" />
+      <entry key="M2" value="16.717602528972876" />
+      <entry key="M5" value="17.46797509512681" />
+      <entry key="M10" value="17.73066417563579" />
+      <entry key="M15" value="17.819692948549385" />
+      <entry key="M30" value="17.90946867788824" />
+      <entry key="H1" value="17.95463934513463" />
+      <entry key="H2" value="17.977295855589514" />
+      <entry key="H4" value="17.98864196495718" />
+      <entry key="D1" value="17.998106165257013" />
+      <entry key="W1" value="17.999729431870385" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="0.0" />
+      <entry key="S60" value="0.0" />
+      <entry key="M2" value="0.0" />
+      <entry key="M5" value="0.0" />
+      <entry key="M10" value="0.0" />
+      <entry key="M15" value="0.0" />
+      <entry key="M30" value="0.0" />
+      <entry key="H1" value="0.0" />
+      <entry key="H2" value="0.0" />
+      <entry key="H4" value="0.0" />
+      <entry key="D1" value="0.0" />
+      <entry key="W1" value="0.0" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="1.054126392422229" />
+      <entry key="MS500" value="1.7776710219331302" />
+      <entry key="S2" value="3.3555709182535436" />
+      <entry key="S5" value="5.751200837496326" />
+      <entry key="S10" value="8.801349990859073" />
+      <entry key="S30" value="13.55311365289003" />
+      <entry key="S60" value="15.506062939198276" />
+      <entry key="M2" value="16.673212267176066" />
+      <entry key="M5" value="17.44822582251727" />
+      <entry key="M10" value="17.72042725507267" />
+      <entry key="M15" value="17.81278543304432" />
+      <entry key="M30" value="17.905972853776795" />
+      <entry key="H1" value="17.952880799464957" />
+      <entry key="H2" value="17.976413909579176" />
+      <entry key="H4" value="17.988200321802562" />
+      <entry key="D1" value="17.998032464830345" />
+      <entry key="W1" value="17.999718900952658" />
+    </decayedShown>
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 6,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3FzrCss9hTi0MqYcfSB97zhmpEB" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.MCP Project settings loaded": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
+    "git-widget-placeholder": "devin/1783079328-fixes",
+    "junie.onboarding.icon.badge.shown": "true",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "C:/Users/admin/Downloads/SimpleCircuts",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "to.speed.mode.migration.done": "true"
+  }
+}]]></component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-30f59d01ecdd-37e91769500f-intellij.indexing.shared.core-IU-261.26222.65" />
+        <option value="bundled-js-predefined-d6986cc7102b-31caf2ab9e3c-JavaScript-IU-261.26222.65" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="f6b34004-9186-44d3-b8f5-6a6e2656f24a" name="Changes" comment="" />
+      <created>1783088652327</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1783088652327</updated>
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+</project>

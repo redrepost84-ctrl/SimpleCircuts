@@ -4,27 +4,296 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SimpleCircuits</title>
+    <link rel="icon" type="image/svg+xml" href="assets/icons/logo.svg">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
     <div id="app">
-        <!-- Left Sidebar: Block Selection -->
-        <div id="left-sidebar" class="sidebar left">
-            <div id="block-palette" class="palette-container"></div>
-        </div>
-
-        <!-- Main Canvas Area -->
+        <!-- Main Canvas Area (full screen, sidebars float over it) -->
         <div id="main-container" class="main-container">
             <canvas id="canvas"></canvas>
-            <!-- Properties Panel (appears when in Edit mode) -->
-            <div id="properties-panel" class="properties-panel hidden">
-                <div id="properties-content"></div>
+        </div>
+
+        <div id="topbar" class="topbar">
+            <button id="clear-board-button" class="topbar-button" type="button">Clear</button>
+            <button id="save-button" class="topbar-button" type="button">Save</button>
+            <button id="contraptions-button" class="topbar-button" type="button">Contraptions</button>
+            <button id="open-button" class="topbar-button" type="button">Open</button>
+            <div class="dropdown-container">
+                <button class="topbar-button" id="help-button">Help ▼</button>
+                <div class="topbar-dropdown hidden" id="help-dropdown">
+                    <button class="dropdown-item" id="help-tutorial-button">Tutorial</button>
+                    <button class="dropdown-item" id="help-docs-button">Documentation</button>
+                    <button class="dropdown-item" id="help-bugreport-button">Report a Bug</button>
+                </div>
+            </div>
+            
+            <button class="topbar-button highlight" id="interactive-mode-button">Interactive Mode</button>
+            <button class="topbar-button" id="pause-button" type="button">⏸ Pause</button>
+
+            <input id="open-file-input" class="hidden" type="file" accept="application/json,.json">
+            <button id="toggle-topbar" class="toggle-btn top-toggle" type="button">▲</button>
+        </div>
+
+        <div id="clear-confirm-popover" class="topbar-popover hidden">
+            <div class="popover-title">Are you sure?</div>
+            <div class="popover-actions">
+                <button id="confirm-clear-button" class="property-button" type="button">Confirm</button>
+                <button id="cancel-clear-button" class="property-button" type="button">Cancel</button>
             </div>
         </div>
 
-        <!-- Right Sidebar: Tools -->
+        <div id="save-popover" class="topbar-popover hidden">
+            <div class="popover-title">Would you like to save to .json or contraption?</div>
+            <div class="popover-actions">
+                <button id="save-json-button" class="property-button" type="button">Save to JSON</button>
+                <button id="save-contraption-button" class="property-button" type="button">Save Contraption</button>
+            </div>
+        </div>
+
+        <div id="contraptions-panel" class="contraptions-panel hidden">
+            <div class="contraptions-header">
+                <span>Contraptions</span>
+                <button id="close-contraptions-button" class="close-panel-button" type="button">×</button>
+            </div>
+            <div id="contraptions-list" class="contraptions-list"></div>
+        </div>
+
+        <div id="coordinate-readout">0, 0</div>
+
+        <button id="interactive-exit-button" class="interactive-exit-btn hidden">✖</button>
+
+        <!-- Left Sidebar: Tools (floating) -->
+        <div id="left-sidebar" class="sidebar left">
+            <div class="sidebar-scroll">
+                <div id="tools-container" class="tools-container"></div>
+            </div>
+            <button id="toggle-left-sidebar" class="toggle-btn left-toggle" type="button">◀</button>
+        </div>
+
+        <!-- Right Sidebar: Block Palette (floating) -->
         <div id="right-sidebar" class="sidebar right">
-            <div id="tools-container" class="tools-container"></div>
+            <button id="toggle-right-sidebar" class="toggle-btn right-toggle" type="button">▶</button>
+            <div class="sidebar-scroll">
+                <div id="block-palette" class="palette-container"></div>
+            </div>
+        </div>
+
+        <!-- Save Contraption Modal -->
+        <div id="save-modal-overlay" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-title">Save Contraption</div>
+                <input type="text" id="save-modal-input" class="modal-input" placeholder="Contraption Name">
+                <div class="modal-buttons">
+                    <button id="save-modal-cancel" class="modal-button" type="button">Cancel</button>
+                    <button id="save-modal-confirm" class="modal-button primary" type="button">Save</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Delete Contraption Modal -->
+        <div id="delete-modal-overlay" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-title">Delete Contraption?</div>
+                <div style="margin-bottom: 16px; color: #aaa; font-size: 14px;">Are you sure you want to delete this contraption?</div>
+                <div class="modal-buttons">
+                    <button id="delete-modal-cancel" class="modal-button" type="button">Cancel</button>
+                    <button id="delete-modal-confirm" class="modal-button danger" type="button">Delete</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Overwrite Contraption Modal -->
+        <div id="overwrite-modal-overlay" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-title">Overwrite Contraption?</div>
+                <div style="margin-bottom: 8px; color: #fff; font-size: 14px;">There is already a saved contraption with this Name, Would you like to rewrite it?</div>
+                <div style="margin-bottom: 20px; color: #888; font-size: 11px; font-weight: 400;">P.S. you cannot have 2 contraptions with the same name</div>
+                <div class="modal-buttons">
+                    <button id="overwrite-modal-cancel" class="modal-button" type="button">Cancel</button>
+                    <button id="overwrite-modal-confirm" class="modal-button danger" type="button">Overwrite</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bug Report Modal -->
+        <div id="bugreport-modal-overlay" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-title">Report a Bug</div>
+                <div style="margin-bottom:12px;color:#aaa;font-size:13px;text-align:left;">Describe the bug. What happened? What did you expect?</div>
+                <textarea id="bugreport-description" class="modal-input" rows="4" placeholder="Describe the bug..." style="resize:vertical;min-height:90px;font-family:inherit;"></textarea>
+                <div style="margin-bottom:12px;color:#aaa;font-size:13px;text-align:left;">Steps to reproduce (optional)</div>
+                <textarea id="bugreport-steps" class="modal-input" rows="3" placeholder="1. Place a NOR block&#10;2. Connect a toggle&#10;3. ..." style="resize:vertical;min-height:66px;font-family:inherit;"></textarea>
+                <div id="bugreport-status" style="min-height:18px;font-size:12px;margin-bottom:10px;text-align:center;"></div>
+                <div class="modal-buttons">
+                    <button id="bugreport-cancel" class="modal-button" type="button">Cancel</button>
+                    <button id="bugreport-submit" class="modal-button primary" type="button">Submit</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Selection Toolbar -->
+        <div id="selection-toolbar" class="selection-toolbar hidden">
+            <span id="selection-count" class="selection-count"></span>
+            <button id="selection-delete-btn" class="selection-action-btn danger" type="button">Delete</button>
+        </div>
+
+        <div id="properties-pointer" class="properties-pointer hidden"></div>
+
+        <!-- Bottom Properties Panel -->
+        <div id="properties-panel" class="properties-panel hidden">
+            <div id="properties-content" class="properties-container"></div>
+        </div>
+
+        <!-- Tutorial Overlay -->
+        <div id="tutorial-overlay" class="tutorial-overlay hidden">
+            <div id="tutorial-spotlight" class="tutorial-spotlight"></div>
+            <div id="tutorial-box" class="tutorial-box">
+                <button id="tutorial-exit" class="tutorial-close-btn" type="button">×</button>
+                <div id="tutorial-title" class="tutorial-title"></div>
+                <div id="tutorial-body" class="tutorial-body"></div>
+                <div class="tutorial-footer">
+                    <div id="tutorial-step-counter" class="tutorial-counter"></div>
+                    <div class="tutorial-actions">
+                        <button id="tutorial-back" class="tutorial-btn" type="button">Back</button>
+                        <button id="tutorial-next" class="tutorial-btn primary" type="button">Next</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tutorial Cancel Modal -->
+        <div id="tutorial-cancel-overlay" class="modal-overlay hidden" style="z-index: 10001;">
+            <div class="modal-content">
+                <div class="modal-title">Stop Tutorial?</div>
+                <div style="margin-bottom: 16px; color: #aaa; font-size: 14px;">Are you sure you want to stop the tutorial?</div>
+                <div class="modal-buttons">
+                    <button id="tutorial-cancel-cancel" class="modal-button" type="button">Cancel</button>
+                    <button id="tutorial-cancel-confirm" class="modal-button danger" type="button">Stop</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Documentation Modal -->
+        <div id="docs-modal-overlay" class="modal-overlay hidden" style="z-index: 10000;">
+            <div class="modal-content docs-content">
+                <div class="modal-title" style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>Documentation</span>
+                    <button id="docs-close-btn" class="close-panel-button" type="button">×</button>
+                </div>
+                <div class="docs-body">
+                    <h3>Controls</h3>
+                    <ul>
+                        <li><strong>Scroll:</strong> Zoom in/out</li>
+                        <li><strong>Click & Drag:</strong> Pan the camera</li>
+                    </ul>
+                    <h3>Tools (Keyboard Shortcuts)</h3>
+                    <ul>
+                        <li><strong>P / 1:</strong> Place Tool - Click to place the selected block.</li>
+                        <li><strong>2:</strong> Delete Tool - Click blocks or wires to remove them.</li>
+                        <li><strong>3:</strong> Wire Tool - Click from one block to another to connect them.</li>
+                        <li><strong>4:</strong> Pulse Tool - Click a block to send a manual signal. Flips toggles.</li>
+                        <li><strong>5:</strong> Edit Tool - Click a block to open its properties.</li>
+                        <li><strong>6:</strong> Select Tool - Click and drag to select multiple blocks.</li>
+                    </ul>
+                    <h3>Blocks</h3>
+                    <ul>
+                        <li><strong>Generator:</strong> Always outputs a constant signal of 1.</li>
+                        <li><strong>Toggle:</strong> Acts as a switch. Click with Pulse tool to turn on/off. Outputs 1 when on.</li>
+                        <li><strong>Button:</strong> Outputs 1 for a single tick when pulsed.</li>
+                        <li><strong>Timer:</strong> Emits a signal after a delay. Configure delay in properties.</li>
+                        <li><strong>Logic Gates (AND, OR, XOR, NOR, NAND, XNOR):</strong> Process inputs and produce outputs based on their specific logic rules.
+                            <ul>
+                                <li><strong>AND:</strong> Outputs 1 if ALL inputs are 1.</li>
+                                <li><strong>OR:</strong> Outputs 1 if ANY input is 1.</li>
+                                <li><strong>XOR:</strong> Outputs 1 if an ODD number of inputs are 1.</li>
+                                <li><strong>NOR:</strong> Outputs 1 if NO inputs are 1.</li>
+                                <li><strong>NAND:</strong> Outputs 1 UNLESS ALL inputs are 1.</li>
+                                <li><strong>XNOR:</strong> Outputs 1 if ALL inputs are EQUAL.</li>
+                            </ul>
+                        </li>
+                        <li><strong>LED:</strong> Lights up when receiving a signal.</li>
+                        <li><strong>Sound:</strong> Plays a tone when receiving a signal.</li>
+                        <li><strong>Antenna:</strong> Transmits/receives signals wirelessly on a specific channel.</li>
+                        <li><strong>Conductor:</strong> Passes signals through. Useful for routing.</li>
+                        <li><strong>Comment:</strong> A text label for your circuit.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div><!-- #app -->
+
+    <!-- Pause Menu -->
+    <div id="pause-menu" class="pause-menu pause-hidden">
+        <div class="pause-content">
+            <div class="pause-title">Paused</div>
+            <div class="pause-buttons">
+                <button id="pause-resume" class="pause-btn pause-btn-primary" type="button">
+                    <span class="pause-btn-label">Resume</span>
+                    <span class="pause-btn-sub">Back to building</span>
+                </button>
+                <button id="pause-save" class="pause-btn" type="button">
+                    <span class="pause-btn-label">Save</span>
+                    <span class="pause-btn-sub">Save circuit or contraption</span>
+                </button>
+                <button id="pause-contraptions" class="pause-btn" type="button">
+                    <span class="pause-btn-label">Contraptions</span>
+                    <span class="pause-btn-sub">Browse saved builds</span>
+                </button>
+                <button id="pause-tutorial" class="pause-btn" type="button">
+                    <span class="pause-btn-label">Tutorial</span>
+                    <span class="pause-btn-sub">Learn the basics</span>
+                </button>
+                <button id="pause-docs" class="pause-btn" type="button">
+                    <span class="pause-btn-label">Documentation</span>
+                    <span class="pause-btn-sub">Block reference &amp; controls</span>
+                </button>
+                <button id="pause-clear" class="pause-btn pause-btn-danger" type="button">
+                    <span class="pause-btn-label">Clear Board</span>
+                    <span class="pause-btn-sub">Remove all blocks and wires</span>
+                </button>
+                <button id="pause-exit-menu" class="pause-btn pause-btn-exit" type="button">
+                    <span class="pause-btn-label">Exit to Menu</span>
+                    <span class="pause-btn-sub">Return to main menu</span>
+                </button>
+            </div>
+            <div class="pause-hint">Press <kbd>ESC</kbd> to resume</div>
+        </div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <div id="main-menu" class="main-menu">
+        <canvas id="menu-bg-canvas" class="menu-bg-canvas"></canvas>
+        <div class="menu-content">
+            <div class="menu-logo">
+                <div class="menu-logo-block">SC</div>
+            </div>
+            <h1 class="menu-title">SimpleCircuits</h1>
+            <p class="menu-subtitle" style="display:none"></p>
+
+            <div class="menu-buttons">
+                <button id="menu-btn-play" class="menu-btn menu-btn-primary" type="button">
+                    <span class="menu-btn-label">Play</span>
+                    <span class="menu-btn-sub">Start a new circuit</span>
+                </button>
+
+                <button id="menu-btn-continue" class="menu-btn menu-btn-continue-btn menu-btn-disabled" type="button" disabled>
+                    <span class="menu-btn-label">Continue</span>
+                    <span class="menu-btn-sub">No autosave found</span>
+                </button>
+
+                <button id="menu-btn-contraptions" class="menu-btn" type="button">
+                    <span class="menu-btn-label">Contraptions</span>
+                    <span class="menu-btn-sub">Browse saved builds</span>
+                </button>
+
+                <button id="menu-btn-tutorial" class="menu-btn" type="button">
+                    <span class="menu-btn-label">Tutorial</span>
+                    <span class="menu-btn-sub">Learn the basics</span>
+                </button>
+            </div>
+
+            <div id="menu-version"></div>
         </div>
     </div>
 

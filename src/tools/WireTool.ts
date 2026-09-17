@@ -32,14 +32,22 @@ export class WireTool extends Tool {
             }
         } else {
             // Select end block and create wire
+            let clickedBlock = false;
             for (const block of this.signalSystem.getAllBlocks()) {
-                if (block.containsPoint(x, y) && block.id !== this.startBlockId) {
-                    const wire = new Wire(this.startBlockId, block.id);
-                    this.signalSystem.addWire(wire);
-                    this.onWireCreated(wire);
-                    this.startBlockId = null;
+                if (block.containsPoint(x, y)) {
+                    clickedBlock = true;
+                    if (block.id !== this.startBlockId) {
+                        const wire = new Wire(this.startBlockId, block.id);
+                        this.signalSystem.addWire(wire);
+                        this.onWireCreated(wire);
+                        this.startBlockId = null;
+                    }
                     break;
                 }
+            }
+            if (!clickedBlock) {
+                // Cancel operation if clicking empty space
+                this.startBlockId = null;
             }
         }
     }
@@ -72,7 +80,12 @@ export class WireTool extends Tool {
     }
 
     getHoveredBlockId(): string | null {
-        return this.startBlockId;
+        for (const block of this.signalSystem.getAllBlocks()) {
+            if (block.containsPoint(this.currentX, this.currentY)) {
+                return block.id;
+            }
+        }
+        return null;
     }
 
     reset(): void {

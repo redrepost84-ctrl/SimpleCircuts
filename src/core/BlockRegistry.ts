@@ -1,6 +1,7 @@
 export interface BlockDefinition {
     id: number;
     name: string;
+    description: string;
     type: BlockType;
     color: string;
     width: number;
@@ -24,7 +25,7 @@ export type BlockType =
     | 'and'
     | 'or'
     | 'xor'
-    | 'xnand'
+    | 'nand'
     | 'xnor'
     | 'toggle'
     | 'button'
@@ -35,7 +36,9 @@ export type BlockType =
     | 'comment'
     | 'random'
     | 'antenna'
-    | 'conductor';
+    | 'conductor'
+    | 'battery'
+    | 'counter';
 
 export class BlockRegistry {
     private static registry: Map<BlockType, BlockDefinition> = new Map();
@@ -57,6 +60,7 @@ export class BlockRegistry {
         this.register({
             id: 1,
             name: 'NOR',
+            description: 'Outputs 1 only when all connected inputs are 0.',
             type: 'nor',
             color: '#ff4444',
             width: 32,
@@ -71,6 +75,7 @@ export class BlockRegistry {
         this.register({
             id: 2,
             name: 'AND',
+            description: 'Outputs 1 only when all connected inputs are 1.',
             type: 'and',
             color: '#66d9ff',
             width: 32,
@@ -85,6 +90,7 @@ export class BlockRegistry {
         this.register({
             id: 3,
             name: 'OR',
+            description: 'Outputs 1 when any connected input is 1.',
             type: 'or',
             color: '#999999',
             width: 32,
@@ -99,6 +105,7 @@ export class BlockRegistry {
         this.register({
             id: 4,
             name: 'XOR',
+            description: 'Outputs 1 when an odd number of inputs are 1.',
             type: 'xor',
             color: '#9966ff',
             width: 32,
@@ -112,12 +119,13 @@ export class BlockRegistry {
 
         this.register({
             id: 10,
-            name: 'XNAND',
-            type: 'xnand',
+            name: 'NAND',
+            description: 'Outputs 1 unless all connected inputs are 1. (Inverse of AND)',
+            type: 'nand',
             color: '#1a1a4d',
             width: 32,
             height: 32,
-            icon: 'assets/icons/xnand-icon.svg',
+            icon: 'assets/icons/nand-icon.svg',
             category: 'logic',
             properties: {
                 inputs: { type: 'number', label: 'Inputs', default: 2, min: 1, max: 10 }
@@ -127,6 +135,7 @@ export class BlockRegistry {
         this.register({
             id: 11,
             name: 'XNOR',
+            description: 'Outputs 1 when all connected inputs are equal.',
             type: 'xnor',
             color: '#4d1a4d',
             width: 32,
@@ -140,8 +149,9 @@ export class BlockRegistry {
 
         // Triggers/Inputs
         this.register({
-            id: 14,
+            id: 16,
             name: 'Toggle',
+            description: 'Flips on or off each time it is activated.',
             type: 'toggle',
             color: '#333333',
             width: 32,
@@ -153,6 +163,7 @@ export class BlockRegistry {
         this.register({
             id: 15,
             name: 'Button',
+            description: 'Emits a one-tick pulse when activated.',
             type: 'button',
             color: '#ff9900',
             width: 32,
@@ -164,6 +175,7 @@ export class BlockRegistry {
         this.register({
             id: 5,
             name: 'Generator',
+            description: 'Always on — continuously outputs 1.',
             type: 'generator',
             color: '#ffff00',
             width: 32,
@@ -175,11 +187,12 @@ export class BlockRegistry {
         this.register({
             id: 6,
             name: 'Timer',
+            description: 'Waits the configured duration, then passes the signal on.',
             type: 'timer',
             color: '#ff6666',
             width: 32,
             height: 32,
-            icon: '⏱',
+            icon: 'assets/icons/timer-icon.svg',
             category: 'trigger',
             properties: {
                 duration: { type: 'number', label: 'Duration (ms)', default: 1000, min: 0 }
@@ -190,17 +203,22 @@ export class BlockRegistry {
         this.register({
             id: 7,
             name: 'LED',
+            description: 'Lights up while receiving a 1.',
             type: 'led',
             color: '#000000',
             width: 32,
             height: 32,
             icon: 'assets/icons/led-icon.svg',
-            category: 'output'
+            category: 'output',
+            properties: {
+                color: { type: 'string', label: 'Glow Color', default: '#ff2222' }
+            }
         });
 
         this.register({
             id: 8,
             name: 'Sound',
+            description: 'Plays a sound on a 1.',
             type: 'sound',
             color: '#00cccc',
             width: 32,
@@ -208,14 +226,18 @@ export class BlockRegistry {
             icon: 'assets/icons/sound-icon.svg',
             category: 'output',
             properties: {
-                soundId: { type: 'string', label: 'Sound ID', default: 'beep' },
-                volume: { type: 'number', label: 'Volume', default: 1.0, min: 0, max: 1 }
+                preset: { type: 'select', label: 'Preset Sound', default: 'beep', options: ['beep', 'click', 'buzz', 'ding', 'alarm', 'custom'] },
+                customFile: { type: 'string', label: 'Custom File URL', default: '' },
+                volume: { type: 'number', label: 'Volume', default: 1.0, min: 0, max: 1 },
+                pitch: { type: 'number', label: 'Pitch (×)', default: 1.0, min: 0.1, max: 8.0 },
+                speed: { type: 'number', label: 'Speed (×)', default: 1.0, min: 0.1, max: 8.0 }
             }
         });
 
         this.register({
             id: 9,
             name: 'Comment',
+            description: 'A text note; does nothing.',
             type: 'comment',
             color: '#006666',
             width: 96,
@@ -231,6 +253,7 @@ export class BlockRegistry {
         this.register({
             id: 12,
             name: 'Random',
+            description: 'Outputs 1 with the configured probability.',
             type: 'random',
             color: '#8B7355',
             width: 32,
@@ -245,6 +268,7 @@ export class BlockRegistry {
         this.register({
             id: 13,
             name: 'Antenna',
+            description: 'Wirelessly fires all antennas sharing its channel.',
             type: 'antenna',
             color: '#e8c9aa',
             width: 32,
@@ -257,14 +281,46 @@ export class BlockRegistry {
         });
 
         this.register({
-            id: 14,
+            id: 17,
             name: 'Conductor',
+            description: 'Fires all adjacent blocks when activated.',
             type: 'conductor',
             color: '#00ffff',
             width: 32,
             height: 32,
             icon: 'assets/icons/conductor-icon.svg',
             category: 'external'
+        });
+
+        this.register({
+            id: 18,
+            name: 'Battery',
+            description: 'Needs activation. Once on, it drains and outputs 1 until empty.',
+            type: 'battery',
+            color: '#0055ff', // Deep bluish saturate
+            width: 32,
+            height: 32,
+            icon: 'assets/icons/battery-icon.svg', // Will fallback to text if missing
+            category: 'output',
+            properties: {
+                maxBattery: { type: 'number', label: 'Maximum Battery', default: 100, min: 1, max: 9999 },
+                drainInterval: { type: 'number', label: 'Drain Interval (s)', default: 1.0, min: 0.1, max: 60.0 }
+            }
+        });
+
+        this.register({
+            id: 19,
+            name: 'Counter',
+            description: 'Emits a 1-tick pulse after receiving a specific number of inputs.',
+            type: 'counter',
+            color: '#ff9900',
+            width: 32,
+            height: 32,
+            icon: 'assets/icons/counter-icon.svg',
+            category: 'logic',
+            properties: {
+                threshold: { type: 'number', label: 'Threshold', default: 5, min: 1, max: 9999 }
+            }
         });
     }
 }
